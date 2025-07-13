@@ -4,5 +4,7 @@ public enum MentalState {
     OK,
     MILD_DISTRESS,
     MODERATE_DISTRESS,
-    SEVERE_DISTRESS
+    SEVERE_DISTRESS,
+    NORMAL,
+    STRESS
 }
