@@ -5,6 +5,7 @@ import com.project.mindful.dtos.UserDto;
 import com.project.mindful.models.Community;
 import com.project.mindful.models.CommunityMember;
 import com.project.mindful.models.CommunityMemberKey;
+import com.project.mindful.models.User;
 import com.project.mindful.repositories.CommunityMemberRepository;
 import com.project.mindful.repositories.CommunityRepository;
 import com.project.mindful.repositories.UserRepository;
@@ -26,11 +27,30 @@ public class CommunityServiceImpl implements CommunityService {
 
     @Override
     public CommunityDto createCommunity(CommunityDto dto) {
-        Community community = modelMapper.map(dto, Community.class);
-        community.setCreatedBy(userRepository.findById(dto.getCreatedBy())
-                .orElseThrow(() -> new RuntimeException("User not found")));
-        return modelMapper.map(communityRepository.save(community), CommunityDto.class);
+        Community community = new Community();
+        community.setName(dto.getName());
+        community.setDescription(dto.getDescription());
+        community.setTopicTag(dto.getTopicTag());
+
+        User creator = userRepository.findById(dto.getCreatedBy())
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        community.setCreatedBy(creator);
+
+        Community saved = communityRepository.save(community);
+
+        // Manual response mapping
+        CommunityDto response = new CommunityDto();
+        response.setId(saved.getId());
+        response.setName(saved.getName());
+        response.setDescription(saved.getDescription());
+        response.setTopicTag(saved.getTopicTag());
+        response.setCreatedBy(saved.getCreatedBy().getId()); // Extract ID manually
+        response.setCreatedAt(saved.getCreatedAt());
+
+        return response;
     }
+
 
     @Override
     public List<CommunityDto> getAllCommunities() {

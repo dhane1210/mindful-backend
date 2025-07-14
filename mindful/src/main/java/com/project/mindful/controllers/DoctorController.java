@@ -23,4 +23,9 @@ public class DoctorController {
         doctorService.awardBadge(id, tier);
         return ResponseEntity.ok("Badge awarded");
     }
+
+    @GetMapping("/profile/{doctorId}")
+    public ResponseEntity<DoctorProfileDto> getDoctorProfile(@PathVariable Long doctorId) {
+        return ResponseEntity.ok(doctorService.getDoctorProfile(doctorId));
+    }
 }

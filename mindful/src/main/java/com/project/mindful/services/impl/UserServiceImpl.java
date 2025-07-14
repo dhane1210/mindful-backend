@@ -1,35 +1,43 @@
 package com.project.mindful.services.impl;
 
-
-
+import com.project.mindful.dtos.LoginResponseDto;
 import com.project.mindful.dtos.UserDto;
 import com.project.mindful.dtos.UserLoginRequest;
 import com.project.mindful.dtos.UserRegisterRequest;
 import com.project.mindful.enums.MentalState;
+import com.project.mindful.enums.Role;
+import com.project.mindful.models.DoctorProfile;
 import com.project.mindful.models.User;
+import com.project.mindful.repositories.DoctorProfileRepository;
 import com.project.mindful.repositories.UserRepository;
+import com.project.mindful.services.JwtService;
 import com.project.mindful.services.UserService;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+
+import static com.project.mindful.enums.BadgeTier.NOVICE;
 
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+    private final DoctorProfileRepository doctorProfileRepository;
     private final ModelMapper modelMapper;
     private final PasswordEncoder passwordEncoder;
-
+    private final JwtService jwtService;
 
     @Override
     public UserDto getUserById(Long id) {
         return userRepository.findById(id)
                 .map(user -> modelMapper.map(user, UserDto.class))
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
     @Override
@@ -42,7 +50,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public void updateMentalState(Long userId, MentalState state) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         user.setMentalState(state);
         userRepository.save(user);
     }
@@ -56,27 +64,47 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public UserDto register(UserRegisterRequest request) {
-        // Example logic, adjust as needed
-        User user = new User();
-        user.setUsername(request.getUsername());
-        user.setEmail(request.getEmail());
-        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));  // you need passwordEncoder bean
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already in use");
+        }
+
+        User user = User.builder()
+                .username(request.getUsername())
+                .email(request.getEmail())
+                .passwordHash(passwordEncoder.encode(request.getPassword()))
+                .role(request.getRole())
+                .build();
+
         userRepository.save(user);
-        return modelMapper.map(user, UserDto.class);
-    }
 
-    @Override
-    public UserDto login(UserLoginRequest request) {
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new RuntimeException("User not found"));
+        // Auto-create doctor profile if DOCTOR
+        if (request.getRole() == Role.DOCTOR) {
+            DoctorProfile profile = DoctorProfile.builder()
+                    .user(user)
+                    .licenseNo("TBD") // default placeholder
+                    .specialty("General")
+                    .xpPoints(0)
+                    .badgeTier(NOVICE)
+                    .build();
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
-            throw new RuntimeException("Invalid credentials");
+            doctorProfileRepository.save(profile);
         }
 
         return modelMapper.map(user, UserDto.class);
     }
 
+    @Override
+    public LoginResponseDto login(UserLoginRequest request) {
+        User user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials"));
 
+        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
+        }
 
+        String token = jwtService.generateToken(user);
+        UserDto userDto = modelMapper.map(user, UserDto.class);
+
+        return new LoginResponseDto(token, userDto);
+    }
 }

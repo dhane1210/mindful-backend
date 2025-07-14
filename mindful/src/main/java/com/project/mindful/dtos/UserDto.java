@@ -1,5 +1,7 @@
 package com.project.mindful.dtos;
 
+import com.project.mindful.enums.MentalState;
+import com.project.mindful.enums.Role;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -13,6 +15,7 @@ public class UserDto {
     private Long id;
     private String username;
     private String email;
-    private String role;
-    private String mentalState;
+    private Role role;
+    private MentalState mentalState;
 }
+

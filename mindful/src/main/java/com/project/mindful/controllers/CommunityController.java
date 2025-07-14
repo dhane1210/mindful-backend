@@ -1,11 +1,14 @@
 package com.project.mindful.controllers;
 
 import com.project.mindful.dtos.CommunityDto;
+import com.project.mindful.models.User;
+import com.project.mindful.repositories.UserRepository;
 import com.project.mindful.services.CommunityService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.security.Principal;
 import java.util.List;
 
 @RestController
@@ -13,11 +16,17 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CommunityController {
     private final CommunityService communityService;
+    private final UserRepository userRepository;
 
     @PostMapping
-    public ResponseEntity<CommunityDto> create(@RequestBody CommunityDto dto) {
+    public ResponseEntity<CommunityDto> create(@RequestBody CommunityDto dto, Principal principal) {
+        String email = principal.getName(); // this is the username from the JWT
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        dto.setCreatedBy(user.getId()); // Inject the ID from authenticated user
         return ResponseEntity.ok(communityService.createCommunity(dto));
     }
+
 
     @PostMapping("/{communityId}/join/{userId}")
     public ResponseEntity<?> joinCommunity(@PathVariable Long communityId, @PathVariable Long userId) {
