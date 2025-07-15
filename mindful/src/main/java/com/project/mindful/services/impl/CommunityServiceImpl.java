@@ -39,30 +39,20 @@ public class CommunityServiceImpl implements CommunityService {
 
         Community saved = communityRepository.save(community);
 
-        // Manual response mapping
-        CommunityDto response = new CommunityDto();
-        response.setId(saved.getId());
-        response.setName(saved.getName());
-        response.setDescription(saved.getDescription());
-        response.setTopicTag(saved.getTopicTag());
-        response.setCreatedBy(saved.getCreatedBy().getId()); // Extract ID manually
-        response.setCreatedAt(saved.getCreatedAt());
-
-        return response;
+        return mapToDto(saved);
     }
-
 
     @Override
     public List<CommunityDto> getAllCommunities() {
         return communityRepository.findAll().stream()
-                .map(c -> modelMapper.map(c, CommunityDto.class))
+                .map(this::mapToDto)
                 .toList();
     }
 
     @Override
     public CommunityDto getCommunity(Long id) {
         return communityRepository.findById(id)
-                .map(c -> modelMapper.map(c, CommunityDto.class))
+                .map(this::mapToDto)
                 .orElseThrow(() -> new RuntimeException("Community not found"));
     }
 
@@ -88,5 +78,34 @@ public class CommunityServiceImpl implements CommunityService {
         return memberRepository.findByCommunityId(communityId).stream()
                 .map(member -> modelMapper.map(member.getUser(), UserDto.class))
                 .toList();
+    }
+
+    @Override
+    public List<CommunityDto> getCommunitiesByCreator(Long userId) {
+        List<Community> communities = communityRepository.findAll()
+                .stream()
+                .filter(c -> c.getCreatedBy().getId().equals(userId))
+                .toList();
+
+        return communities.stream().map(this::mapToDto).toList();
+    }
+
+    @Override
+    public List<CommunityDto> getCommunitiesByUserMembership(Long userId) {
+        return memberRepository.findByUserId(userId).stream()
+                .map(m -> mapToDto(m.getCommunity()))
+                .toList();
+    }
+
+    // ✅ Manual DTO mapper (avoids ModelMapper issue with HibernateProxy)
+    private CommunityDto mapToDto(Community community) {
+        CommunityDto dto = new CommunityDto();
+        dto.setId(community.getId());
+        dto.setName(community.getName());
+        dto.setDescription(community.getDescription());
+        dto.setTopicTag(community.getTopicTag());
+        dto.setCreatedBy(community.getCreatedBy().getId()); // safely extract ID
+        dto.setCreatedAt(community.getCreatedAt());
+        return dto;
     }
 }

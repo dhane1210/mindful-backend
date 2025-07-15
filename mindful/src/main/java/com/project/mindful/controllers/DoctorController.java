@@ -24,6 +24,7 @@ public class DoctorController {
         return ResponseEntity.ok("Badge awarded");
     }
 
+    //This must need remove
     @GetMapping("/profile/{doctorId}")
     public ResponseEntity<DoctorProfileDto> getDoctorProfile(@PathVariable Long doctorId) {
         return ResponseEntity.ok(doctorService.getDoctorProfile(doctorId));

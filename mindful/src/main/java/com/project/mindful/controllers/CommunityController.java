@@ -43,4 +43,22 @@ public class CommunityController {
     public ResponseEntity<CommunityDto> get(@PathVariable Long id) {
         return ResponseEntity.ok(communityService.getCommunity(id));
     }
+
+    @GetMapping("/mine")
+    public ResponseEntity<List<CommunityDto>> getDoctorCommunities(Principal principal) {
+        String email = principal.getName();
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        return ResponseEntity.ok(communityService.getCommunitiesByCreator(user.getId()));
+    }
+
+    @GetMapping("/joined")
+    public ResponseEntity<List<CommunityDto>> getUserJoinedCommunities(Principal principal) {
+        String email = principal.getName();
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        return ResponseEntity.ok(communityService.getCommunitiesByUserMembership(user.getId()));
+    }
+
+
 }

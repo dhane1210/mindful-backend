@@ -107,4 +107,12 @@ public class UserServiceImpl implements UserService {
 
         return new LoginResponseDto(token, userDto);
     }
+
+    @Override
+    public UserDto getUserByEmail(String email) {
+        return userRepository.findByEmail(email)
+                .map(user -> modelMapper.map(user, UserDto.class))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+    }
+
 }
