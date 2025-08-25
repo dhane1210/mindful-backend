@@ -35,6 +35,9 @@ public class Post {
     private String body;
 
     @Builder.Default
+    private boolean anonymous = false; // Use primitive boolean
+
+    @Builder.Default
     private Boolean isDeleted = false;
 
     @Column(nullable = false, updatable = false)

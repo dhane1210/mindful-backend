@@ -23,4 +23,15 @@ public class PostController {
     public ResponseEntity<List<PostDto>> getPostsByCommunity(@PathVariable Long communityId) {
         return ResponseEntity.ok(postService.getPostsByCommunity(communityId));
     }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<PostDto> getPostById(@PathVariable Long id) {
+        return ResponseEntity.ok(postService.getPostById(id));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deletePost(@PathVariable Long id) {
+        postService.deletePost(id);
+        return ResponseEntity.noContent().build();
+    }
 }

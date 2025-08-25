@@ -15,7 +15,9 @@ public class PostDto {
     private Long id;
     private Long communityId;
     private Long authorId;
+    private String authorName;
     private String title;
     private String body;
+    private boolean anonymous; // Use primitive boolean
     private Instant createdAt;
 }

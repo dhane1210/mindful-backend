@@ -28,6 +28,7 @@ public class UserController {
     public ResponseEntity<String> getMentalState(@PathVariable Long id) {
         return ResponseEntity.ok(userService.getMentalState(id));
     }
+    //get logged in user info
     @GetMapping("/me")
     public ResponseEntity<UserDto> getCurrentUser(Principal principal) {
         String email = principal.getName();
