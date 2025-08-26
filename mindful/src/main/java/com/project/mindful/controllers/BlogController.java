@@ -34,4 +34,20 @@ public class BlogController {
                 .orElseThrow(() -> new RuntimeException("User not found"));
         return ResponseEntity.ok(blogService.getBlogsByUser(user.getId()));
     }
+
+    @GetMapping("/community/{communityId}")
+    public ResponseEntity<List<BlogDto>> getBlogsByCommunity(@PathVariable Long communityId) {
+        return ResponseEntity.ok(blogService.getBlogsByCommunity(communityId));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<BlogDto> getBlogById(@PathVariable Long id) {
+        return ResponseEntity.ok(blogService.getBlogById(id));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteBlog(@PathVariable Long id) {
+        blogService.deleteBlog(id);
+        return ResponseEntity.noContent().build();
+    }
 }

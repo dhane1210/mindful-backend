@@ -2,8 +2,10 @@ package com.project.mindful.services.impl;
 
 import com.project.mindful.dtos.BlogDto;
 import com.project.mindful.models.Blog;
+import com.project.mindful.models.Community;
 import com.project.mindful.models.User;
 import com.project.mindful.repositories.BlogRepository;
+import com.project.mindful.repositories.CommunityRepository;
 import com.project.mindful.repositories.UserRepository;
 import com.project.mindful.services.BlogService;
 import lombok.RequiredArgsConstructor;
@@ -16,26 +18,94 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BlogServiceImpl implements BlogService {
 
-    private final BlogRepository blogRepo;
-    private final UserRepository userRepo;
-    private final ModelMapper mapper;
+    private final BlogRepository blogRepository;
+    private final UserRepository userRepository;
+    private final CommunityRepository communityRepository;
+    private final ModelMapper modelMapper;
 
     @Override
     public BlogDto createBlog(BlogDto dto) {
-        User user = userRepo.findById(dto.getAuthorId())
+        Blog blog = modelMapper.map(dto, Blog.class);
+
+        User author = userRepository.findById(dto.getAuthorId())
                 .orElseThrow(() -> new RuntimeException("User not found"));
-        Blog blog = new Blog();
-        blog.setTitle(dto.getTitle());
-        blog.setContent(dto.getContent());
-        blog.setAuthor(user);
-        Blog saved = blogRepo.save(blog);
-        return mapper.map(saved, BlogDto.class);
+        blog.setAuthor(author);
+
+        if (dto.getCommunityId() != null) {
+            Community community = communityRepository.findById(dto.getCommunityId())
+                    .orElseThrow(() -> new RuntimeException("Community not found"));
+            blog.setCommunity(community);
+        }
+
+        Blog savedBlog = blogRepository.save(blog);
+        BlogDto responseDto = modelMapper.map(savedBlog, BlogDto.class);
+
+        // Set author name (handle anonymous)
+        if (savedBlog.getAnonymous() != null && savedBlog.getAnonymous()) {
+            responseDto.setAuthorName("Anonymous");
+        } else {
+            responseDto.setAuthorName(author.getUsername());
+        }
+
+        return responseDto;
     }
 
     @Override
     public List<BlogDto> getBlogsByUser(Long userId) {
-        return blogRepo.findByAuthorId(userId)
-                .stream().map(blog -> mapper.map(blog, BlogDto.class))
+        return blogRepository.findByAuthorId(userId).stream()
+                .map(blog -> {
+                    BlogDto dto = modelMapper.map(blog, BlogDto.class);
+                    if (blog.getAnonymous() != null && blog.getAnonymous()) {
+                        dto.setAuthorName("Anonymous");
+                    } else if (blog.getAuthor() != null) {
+                        dto.setAuthorName(blog.getAuthor().getUsername());
+                    }
+                    if (blog.getCommunity() != null) {
+                        dto.setCommunityId(blog.getCommunity().getId());
+                    }
+                    return dto;
+                })
                 .toList();
+    }
+
+    @Override
+    public List<BlogDto> getBlogsByCommunity(Long communityId) {
+        return blogRepository.findByCommunityId(communityId).stream()
+                .map(blog -> {
+                    BlogDto dto = modelMapper.map(blog, BlogDto.class);
+                    if (blog.getAnonymous() != null && blog.getAnonymous()) {
+                        dto.setAuthorName("Anonymous");
+                    } else if (blog.getAuthor() != null) {
+                        dto.setAuthorName(blog.getAuthor().getUsername());
+                    }
+                    if (blog.getCommunity() != null) {
+                        dto.setCommunityId(blog.getCommunity().getId());
+                    }
+                    return dto;
+                })
+                .toList();
+    }
+
+    @Override
+    public BlogDto getBlogById(Long id) {
+        return blogRepository.findById(id)
+                .map(blog -> {
+                    BlogDto dto = modelMapper.map(blog, BlogDto.class);
+                    if (blog.getAnonymous() != null && blog.getAnonymous()) {
+                        dto.setAuthorName("Anonymous");
+                    } else if (blog.getAuthor() != null) {
+                        dto.setAuthorName(blog.getAuthor().getUsername());
+                    }
+                    if (blog.getCommunity() != null) {
+                        dto.setCommunityId(blog.getCommunity().getId());
+                    }
+                    return dto;
+                })
+                .orElseThrow(() -> new RuntimeException("Blog not found"));
+    }
+
+    @Override
+    public void deleteBlog(Long id) {
+        blogRepository.deleteById(id);
     }
 }
