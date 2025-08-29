@@ -6,7 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.security.Principal;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/chat")
@@ -15,16 +15,26 @@ public class ChatController {
 
     private final ChatService chatService;
 
-    @PostMapping("/community/{communityId}")
-    public ResponseEntity<Void> sendMessage(
-            @PathVariable Long communityId,
-            @RequestBody ChatMessageDto message,
-            Principal principal) {
+    @GetMapping("/{roomId}/history")
+    public ResponseEntity<List<ChatMessageDto>> getChatHistory(@PathVariable String roomId) {
+        return ResponseEntity.ok(chatService.getChatHistory(roomId));
+    }
 
-        // Validate user and community
-        // Set user info from principal
+    @GetMapping("/{roomId}/recent")
+    public ResponseEntity<List<ChatMessageDto>> getRecentMessages(
+            @PathVariable String roomId,
+            @RequestParam(defaultValue = "100") int limit) {
+        return ResponseEntity.ok(chatService.getRecentMessages(roomId, limit));
+    }
 
-        chatService.sendMessageToCommunity(communityId, message);
-        return ResponseEntity.ok().build();
+    @GetMapping("/{roomId}/active-users")
+    public ResponseEntity<Long> getActiveUsersCount(@PathVariable String roomId) {
+        return ResponseEntity.ok(chatService.getActiveUsersCount(roomId));
+    }
+
+    @DeleteMapping("/message/{messageId}")
+    public ResponseEntity<Void> deleteMessage(@PathVariable Long messageId) {
+        chatService.deleteMessage(messageId);
+        return ResponseEntity.noContent().build();
     }
 }

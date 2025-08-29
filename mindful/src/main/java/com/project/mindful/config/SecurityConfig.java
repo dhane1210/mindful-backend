@@ -28,15 +28,27 @@ public class SecurityConfig {
     private final JwtFilter jwtFilter;
     private final UserDetailsServiceImpl userDetailsService;
 
+    // List of allowed frontend ports
+    private static final List<String> ALLOWED_ORIGINS = List.of(
+            "http://localhost:5174",  // Default port
+            "http://localhost:5175",  // User 2 port
+            "http://localhost:5176",  // User 3 port
+            "http://localhost:5177",  // User 4 port
+            "http://localhost:5178",  // User 5 port
+            "http://localhost:5179",  // User 6 port
+            "http://localhost:5180"   // User 7 port
+    );
+
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(request -> {
                     CorsConfiguration config = new CorsConfiguration();
-                    config.setAllowedOrigins(List.of("http://localhost:5174"));
+                    config.setAllowedOrigins(ALLOWED_ORIGINS);
                     config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
                     config.setAllowedHeaders(List.of("*"));
                     config.setAllowCredentials(true);
+                    config.setMaxAge(3600L); // 1 hour
                     return config;
                 }))
                 .csrf(csrf -> csrf.disable())
