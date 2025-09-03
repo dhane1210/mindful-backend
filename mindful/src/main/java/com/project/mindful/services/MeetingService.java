@@ -8,7 +8,10 @@ import java.util.List;
 
 public interface MeetingService {
     MeetingDto createMeeting(MeetingDto dto);
-    List<MeetingDto> getMeetingsByCommunity(Long communityId);
-//    void rsvpToMeeting(Long meetingId, Long userId, RsvpStatus status);
+    List<MeetingDto> getCommunityMeetings(Long communityId);
+    MeetingDto getMeetingByMeetingId(String meetingId);
+    void joinMeeting(Long meetingId, Long userId);
+    void leaveMeeting(Long meetingId, Long userId);
     List<UserDto> getMeetingAttendees(Long meetingId);
+    Integer getAttendeeCount(Long meetingId);
 }

@@ -13,7 +13,6 @@ import java.time.Instant;
 @AllArgsConstructor
 @Builder
 public class Meeting {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -24,7 +23,13 @@ public class Meeting {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "host_id", nullable = false)
-    private User host;          // usually a doctor
+    private User host;
+
+    @Column(nullable = false)
+    private String title;
+
+    @Column(nullable = false, length = 1000)
+    private String description;
 
     @Column(nullable = false)
     private Instant startTime;
@@ -32,10 +37,12 @@ public class Meeting {
     @Column(nullable = false)
     private Instant endTime;
 
-    @NotBlank
-    @Size(max = 255)
-    private String videoJoinUrl;
+    @Column(nullable = false)
+    private String meetingId; // UUID for WebRTC room
 
     @Builder.Default
     private Instant createdAt = Instant.now();
+
+    @Builder.Default
+    private Boolean isActive = true;
 }

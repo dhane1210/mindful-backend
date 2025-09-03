@@ -6,17 +6,16 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 
 @Repository
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> {
+    List<ChatMessage> findByRoomIdOrderByTimestampAsc(String roomId);
+    List<ChatMessage> findByCommunityIdOrderByTimestampAsc(Long communityId);
 
-    List<ChatMessage> findByRoomIdOrderByCreatedAtAsc(String roomId);
+    @Query("SELECT cm FROM ChatMessage cm WHERE cm.communityId = :communityId AND cm.timestamp >= :since ORDER BY cm.timestamp ASC")
+    List<ChatMessage> findByCommunityIdSince(@Param("communityId") Long communityId, @Param("since") Instant since);
 
-    List<ChatMessage> findTop100ByRoomIdOrderByCreatedAtDesc(String roomId);
-
-    @Query("SELECT COUNT(DISTINCT cm.user.id) FROM ChatMessage cm WHERE cm.roomId = :roomId AND cm.createdAt > CURRENT_TIMESTAMP - 5 * 60 * 1000")
-    Long countActiveUsersInRoom(@Param("roomId") String roomId);
-
-    long countByRoomId(String roomId);
+    List<ChatMessage> findByUserIdOrderByTimestampDesc(Long userId);
 }

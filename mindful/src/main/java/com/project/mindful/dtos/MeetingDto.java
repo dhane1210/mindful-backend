@@ -15,7 +15,14 @@ public class MeetingDto {
     private Long id;
     private Long communityId;
     private Long hostId;
+    private String hostName;
+    private String title;
+    private String description;
     private Instant startTime;
     private Instant endTime;
-    private String videoJoinUrl;
+    private String meetingId;
+    private Instant createdAt;
+    private Boolean isActive;
+    private Integer attendeeCount;
 }
+

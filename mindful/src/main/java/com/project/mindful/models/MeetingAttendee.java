@@ -13,27 +13,21 @@ import java.time.Instant;
 @AllArgsConstructor
 @Builder
 public class MeetingAttendee {
-
-    @EmbeddedId
-    private MeetingAttendeeKey id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @MapsId("meetingId")
-    @JoinColumn(name = "meeting_id")
+    @JoinColumn(name = "meeting_id", nullable = false)
     private Meeting meeting;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @MapsId("userId")
-    @JoinColumn(name = "user_id")
+    @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 10)
     @Builder.Default
-    private RsvpStatus rsvpStatus = RsvpStatus.MAYBE;
+    private Instant joinedAt = Instant.now();
 
     @Builder.Default
-    private Instant updatedAt = Instant.now();
-
-    @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
+    private Instant leftAt = null;
 }

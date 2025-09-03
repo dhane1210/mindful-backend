@@ -19,5 +19,6 @@ public class PostDto {
     private String title;
     private String body;
     private boolean anonymous; // Use primitive boolean
+    private String imageUrl; // Added for image
     private Instant createdAt;
 }

@@ -1,10 +1,12 @@
 package com.project.mindful.controllers;
 
 import com.project.mindful.dtos.CommunityDto;
+import com.project.mindful.models.Community;
 import com.project.mindful.models.User;
 import com.project.mindful.repositories.UserRepository;
 import com.project.mindful.services.CommunityService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -59,6 +61,23 @@ public class CommunityController {
                 .orElseThrow(() -> new RuntimeException("User not found"));
         return ResponseEntity.ok(communityService.getCommunitiesByUserMembership(user.getId()));
     }
+
+//    @DeleteMapping("/{id}")
+//    public ResponseEntity<?> deleteCommunity(@PathVariable Long id, Principal principal) {
+//        String email = principal.getName();
+//        User user = userRepository.findByEmail(email)
+//                .orElseThrow(() -> new RuntimeException("User not found"));
+//
+//        Community community = communityService.getCommunity(id);
+//
+//        // Only community creator can delete
+//        if (!community.getCreatedBy().equals(user.getId())) {
+//            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+//        }
+//
+//        communityService.deleteCommunity(id);
+//        return ResponseEntity.ok("Community deleted successfully");
+//    }
 
 
 }

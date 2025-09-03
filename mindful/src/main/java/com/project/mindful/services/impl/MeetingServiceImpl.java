@@ -3,9 +3,7 @@ package com.project.mindful.services.impl;
 import com.project.mindful.dtos.MeetingDto;
 import com.project.mindful.dtos.UserDto;
 import com.project.mindful.enums.RsvpStatus;
-import com.project.mindful.models.Meeting;
-import com.project.mindful.models.MeetingAttendee;
-import com.project.mindful.models.MeetingAttendeeKey;
+import com.project.mindful.models.*;
 import com.project.mindful.repositories.CommunityRepository;
 import com.project.mindful.repositories.MeetingAttendeeRepository;
 import com.project.mindful.repositories.MeetingRepository;
@@ -15,12 +13,15 @@ import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class MeetingServiceImpl implements MeetingService {
-
     private final MeetingRepository meetingRepository;
     private final MeetingAttendeeRepository attendeeRepository;
     private final CommunityRepository communityRepository;
@@ -29,34 +30,96 @@ public class MeetingServiceImpl implements MeetingService {
 
     @Override
     public MeetingDto createMeeting(MeetingDto dto) {
-        Meeting meeting = modelMapper.map(dto, Meeting.class);
-        meeting.setCommunity(communityRepository.findById(dto.getCommunityId()).orElseThrow());
-        meeting.setHost(userRepository.findById(dto.getHostId()).orElseThrow());
-        return modelMapper.map(meetingRepository.save(meeting), MeetingDto.class);
+        Community community = communityRepository.findById(dto.getCommunityId())
+                .orElseThrow(() -> new RuntimeException("Community not found"));
+
+        User host = userRepository.findById(dto.getHostId())
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // Generate unique meeting ID
+        String meetingId = UUID.randomUUID().toString();
+
+        Meeting meeting = Meeting.builder()
+                .community(community)
+                .host(host)
+                .title(dto.getTitle())
+                .description(dto.getDescription())
+                .startTime(dto.getStartTime())
+                .endTime(dto.getEndTime())
+                .meetingId(meetingId)
+                .build();
+
+        Meeting savedMeeting = meetingRepository.save(meeting);
+        return convertToDto(savedMeeting);
     }
 
     @Override
-    public List<MeetingDto> getMeetingsByCommunity(Long communityId) {
-        return meetingRepository.findByCommunityId(communityId).stream()
-                .map(m -> modelMapper.map(m, MeetingDto.class))
-                .toList();
+    public List<MeetingDto> getCommunityMeetings(Long communityId) {
+        return meetingRepository.findByCommunityIdAndIsActiveTrue(communityId).stream()
+                .map(this::convertToDto)
+                .collect(Collectors.toList());
     }
 
-//    @Override
-//    public void rsvpToMeeting(Long meetingId, Long userId, RsvpStatus status) {
-//        MeetingAttendee attendee = attendeeRepository.findByMeetingIdAndUserId(meetingId, userId)
-//                .orElse(new MeetingAttendee(new MeetingAttendeeKey(meetingId, userId),
-//                        meetingRepository.findById(meetingId).orElseThrow(),
-//                        userRepository.findById(userId).orElseThrow(),
-//                        status));
-//        attendee.setRsvpStatus(status);
-//        attendeeRepository.save(attendee);
-//    }
+    @Override
+    public MeetingDto getMeetingByMeetingId(String meetingId) {
+        Meeting meeting = meetingRepository.findByMeetingId(meetingId)
+                .orElseThrow(() -> new RuntimeException("Meeting not found"));
+        return convertToDto(meeting);
+    }
+
+    @Override
+    public void joinMeeting(Long meetingId, Long userId) {
+        Meeting meeting = meetingRepository.findById(meetingId)
+                .orElseThrow(() -> new RuntimeException("Meeting not found"));
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // Check if user already joined
+        Optional<MeetingAttendee> existingAttendee = attendeeRepository.findByMeetingIdAndUserId(meetingId, userId);
+        if (existingAttendee.isPresent()) {
+            MeetingAttendee attendee = existingAttendee.get();
+            if (attendee.getLeftAt() != null) {
+                attendee.setLeftAt(null);
+                attendeeRepository.save(attendee);
+            }
+            return;
+        }
+
+        MeetingAttendee attendee = MeetingAttendee.builder()
+                .meeting(meeting)
+                .user(user)
+                .build();
+
+        attendeeRepository.save(attendee);
+    }
+
+    @Override
+    public void leaveMeeting(Long meetingId, Long userId) {
+        MeetingAttendee attendee = attendeeRepository.findByMeetingIdAndUserId(meetingId, userId)
+                .orElseThrow(() -> new RuntimeException("Attendee not found"));
+
+        attendee.setLeftAt(Instant.now());
+        attendeeRepository.save(attendee);
+    }
 
     @Override
     public List<UserDto> getMeetingAttendees(Long meetingId) {
         return attendeeRepository.findByMeetingId(meetingId).stream()
-                .map(a -> modelMapper.map(a.getUser(), UserDto.class))
-                .toList();
+                .filter(attendee -> attendee.getLeftAt() == null)
+                .map(attendee -> modelMapper.map(attendee.getUser(), UserDto.class))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public Integer getAttendeeCount(Long meetingId) {
+        return attendeeRepository.countByMeetingId(meetingId);
+    }
+
+    private MeetingDto convertToDto(Meeting meeting) {
+        MeetingDto dto = modelMapper.map(meeting, MeetingDto.class);
+        dto.setHostName(meeting.getHost().getUsername());
+        dto.setAttendeeCount(getAttendeeCount(meeting.getId()));
+        return dto;
     }
 }

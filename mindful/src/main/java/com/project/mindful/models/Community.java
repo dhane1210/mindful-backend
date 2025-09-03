@@ -9,6 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
+import java.util.List;
 
 @Entity
 @Table(name = "communities")
@@ -30,13 +31,16 @@ public class Community {
     @Size(max = 500)
     private String description;
 
-    /** Optional tag for search/filter (e.g., "PTSD", "ADHD" ) */
     @Size(max = 50)
     private String topicTag;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")
     private User createdBy;
+
+    // Add this relationship to get members
+    @OneToMany(mappedBy = "community", fetch = FetchType.LAZY)
+    private List<CommunityMember> members;
 
     @Column(nullable = false, updatable = false)
     @Builder.Default

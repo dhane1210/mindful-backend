@@ -8,7 +8,7 @@ import java.util.List;
 public interface CommunityService {
     CommunityDto createCommunity(CommunityDto dto);
     List<CommunityDto> getAllCommunities();
-    List<CommunityDto> getCommunitiesByCreator(Long creatorId); // ✅ ADD THIS
+    List<CommunityDto> getCommunitiesByCreator(Long creatorId);
     CommunityDto getCommunity(Long id);
     void joinCommunity(Long communityId, Long userId);
     void leaveCommunity(Long communityId, Long userId);

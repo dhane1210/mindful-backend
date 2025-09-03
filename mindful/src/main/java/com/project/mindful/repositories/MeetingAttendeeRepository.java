@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface MeetingAttendeeRepository extends JpaRepository<MeetingAttendee, MeetingAttendeeKey> {
-    List<MeetingAttendee> findByMeetingId(Long meetingId);
-    List<MeetingAttendee> findByUserId(Long userId);
+public interface MeetingAttendeeRepository extends JpaRepository<MeetingAttendee, Long> {
     Optional<MeetingAttendee> findByMeetingIdAndUserId(Long meetingId, Long userId);
+    List<MeetingAttendee> findByMeetingId(Long meetingId);
+    Integer countByMeetingId(Long meetingId);
 }

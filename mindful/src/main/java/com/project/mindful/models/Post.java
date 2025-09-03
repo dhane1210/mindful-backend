@@ -30,6 +30,8 @@ public class Post {
     @Size(max = 120)
     private String title;
 
+    private String imageUrl; // Added for image
+
     @NotBlank
     @Lob
     private String body;

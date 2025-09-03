@@ -5,6 +5,7 @@ import com.project.mindful.services.PostService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -12,11 +13,14 @@ import java.util.List;
 @RequestMapping("/api/posts")
 @RequiredArgsConstructor
 public class PostController {
+
     private final PostService postService;
 
     @PostMapping
-    public ResponseEntity<PostDto> createPost(@RequestBody PostDto dto) {
-        return ResponseEntity.ok(postService.createPost(dto));
+    public ResponseEntity<PostDto> createPost(
+            @RequestPart("dto") PostDto dto,
+            @RequestPart(value = "image", required = false) MultipartFile image) {
+        return ResponseEntity.ok(postService.createPost(dto, image));
     }
 
     @GetMapping("/community/{communityId}")
@@ -27,6 +31,14 @@ public class PostController {
     @GetMapping("/{id}")
     public ResponseEntity<PostDto> getPostById(@PathVariable Long id) {
         return ResponseEntity.ok(postService.getPostById(id));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<PostDto> updatePost(
+            @PathVariable Long id,
+            @RequestPart("dto") PostDto dto,
+            @RequestPart(value = "image", required = false) MultipartFile image) {
+        return ResponseEntity.ok(postService.updatePost(id, dto, image));
     }
 
     @DeleteMapping("/{id}")
