@@ -2,6 +2,7 @@ package com.project.mindful.services.impl;
 
 import com.project.mindful.dtos.CommunityDto;
 import com.project.mindful.dtos.UserDto;
+import com.project.mindful.enums.CommunityRole;
 import com.project.mindful.models.Community;
 import com.project.mindful.models.CommunityMember;
 import com.project.mindful.models.CommunityMemberKey;
@@ -14,7 +15,9 @@ import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -58,27 +61,39 @@ public class CommunityServiceImpl implements CommunityService {
 
     @Override
     public void joinCommunity(Long communityId, Long userId) {
-        if (memberRepository.existsByCommunityIdAndUserId(communityId, userId)) return;
+        Community community = getCommunityEntity(communityId);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
 
-        CommunityMember member = new CommunityMember();
-        member.setId(new CommunityMemberKey(communityId, userId));
-        member.setCommunity(communityRepository.findById(communityId).orElseThrow());
-        member.setUser(userRepository.findById(userId).orElseThrow());
+        // Check if user is already a member
+        CommunityMemberKey key = new CommunityMemberKey(communityId, userId);
+        if (memberRepository.existsById(key)) {
+            throw new RuntimeException("User is already a member of this community");
+        }
+
+        // Create new community member
+        CommunityMember member = CommunityMember.builder()
+                .id(key)
+                .community(community)
+                .user(user)
+                .role(CommunityRole.MEMBER)
+                .joinedAt(Instant.now())
+                .build();
 
         memberRepository.save(member);
     }
 
     @Override
     public void leaveCommunity(Long communityId, Long userId) {
-        memberRepository.deleteByCommunityIdAndUserId(communityId, userId);
+
     }
 
-    @Override
-    public List<UserDto> getCommunityMembers(Long communityId) {
-        return memberRepository.findByCommunityId(communityId).stream()
-                .map(member -> modelMapper.map(member.getUser(), UserDto.class))
-                .toList();
-    }
+//    @Override
+//    public List<UserDto> getCommunityMembers(Long communityId) {
+//        return memberRepository.findByCommunityId(communityId).stream()
+//                .map(member -> modelMapper.map(member.getUser(), UserDto.class))
+//                .toList();
+//    }
 
     @Override
     public List<CommunityDto> getCommunitiesByCreator(Long userId) {
@@ -107,5 +122,31 @@ public class CommunityServiceImpl implements CommunityService {
         dto.setCreatedBy(community.getCreatedBy().getId()); // safely extract ID
         dto.setCreatedAt(community.getCreatedAt());
         return dto;
+    }
+
+    @Override
+    public Community getCommunityEntity(Long id) {
+        return communityRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Community not found"));
+    }
+
+    @Override
+    public List<UserDto> getCommunityMembers(Long communityId) {
+        Community community = getCommunityEntity(communityId);
+        return community.getMembers().stream()
+                .map(CommunityMember::getUser)
+                .map(user -> modelMapper.map(user, UserDto.class))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public void removeMember(Long communityId, Long userId) {
+        CommunityMemberKey key = new CommunityMemberKey(communityId, userId);
+        memberRepository.deleteById(key);
+    }
+
+    @Override
+    public void deleteCommunity(Long id) {
+        communityRepository.deleteById(id);
     }
 }

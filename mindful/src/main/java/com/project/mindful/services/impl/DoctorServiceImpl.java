@@ -38,13 +38,21 @@ public class DoctorServiceImpl implements DoctorService {
         DoctorProfile profile = profileRepository.findById(doctorId)
                 .orElseThrow(() -> new RuntimeException("Doctor not found"));
 
-        profile.setBadgeTier(BadgeTier.valueOf(badgeTier.toUpperCase()));
-        profileRepository.save(profile);
+        // Fix: Handle case sensitivity properly
+        String normalizedTier = badgeTier.toUpperCase().trim();
 
-        badgeHistoryRepository.save(DoctorBadgeHistory.builder()
-                .doctor(profile)
-                .badgeTier(BadgeTier.valueOf(badgeTier.toUpperCase()))
-                .build());
+        try {
+            BadgeTier tier = BadgeTier.valueOf(normalizedTier);
+            profile.setBadgeTier(tier);
+            profileRepository.save(profile);
+
+            badgeHistoryRepository.save(DoctorBadgeHistory.builder()
+                    .doctor(profile)
+                    .badgeTier(tier)
+                    .build());
+        } catch (IllegalArgumentException e) {
+            throw new RuntimeException("Invalid badge tier: " + badgeTier);
+        }
     }
 
     @Override

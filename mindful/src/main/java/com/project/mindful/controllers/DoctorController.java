@@ -92,17 +92,29 @@ public class DoctorController {
 
     @GetMapping("/{id}/patients")
     public ResponseEntity<List<UserDto>> getDoctorPatients(@PathVariable Long id) {
-        List<Community> communities = communityRepository.findByCreatedBy_Id(id);
-        Set<User> patients = communities.stream()
-                .flatMap(community -> community.getMembers().stream())
-                .map(CommunityMember::getUser) // ✅ extract User
-                .collect(Collectors.toSet());
+        System.out.println("Getting patients for doctor ID: " + id);
 
-        List<UserDto> patientDtos = patients.stream()
-                .map(user -> modelMapper.map(user, UserDto.class))
-                .toList();
+        try {
+            List<Community> communities = communityRepository.findByCreatedBy_Id(id);
+            System.out.println("Found communities: " + communities.size());
 
-        return ResponseEntity.ok(patientDtos);
+            Set<User> patients = communities.stream()
+                    .flatMap(community -> community.getMembers().stream())
+                    .map(CommunityMember::getUser)
+                    .collect(Collectors.toSet());
+
+            System.out.println("Found patients: " + patients.size());
+
+            List<UserDto> patientDtos = patients.stream()
+                    .map(user -> modelMapper.map(user, UserDto.class))
+                    .toList();
+
+            return ResponseEntity.ok(patientDtos);
+        } catch (Exception e) {
+            System.out.println("Error in getDoctorPatients: " + e.getMessage());
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     @GetMapping("/{doctorId}/patients/{patientId}/analyses")

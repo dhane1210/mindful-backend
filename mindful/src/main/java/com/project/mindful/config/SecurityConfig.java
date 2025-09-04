@@ -51,6 +51,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/blogs/community/**").permitAll()
+                        .requestMatchers("/api/doctors/community/**").permitAll()
+                        .requestMatchers("/api/doctors/**").permitAll()
                         .requestMatchers("/api/meetings/**").permitAll()
                         .requestMatchers("/api/appointments/**").permitAll()
                         .requestMatchers("/api/auth/register").permitAll()

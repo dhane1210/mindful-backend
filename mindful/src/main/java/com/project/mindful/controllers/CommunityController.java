@@ -1,6 +1,7 @@
 package com.project.mindful.controllers;
 
 import com.project.mindful.dtos.CommunityDto;
+import com.project.mindful.dtos.UserDto;
 import com.project.mindful.models.Community;
 import com.project.mindful.models.User;
 import com.project.mindful.repositories.UserRepository;
@@ -27,6 +28,16 @@ public class CommunityController {
                 .orElseThrow(() -> new RuntimeException("User not found"));
         dto.setCreatedBy(user.getId()); // Inject the ID from authenticated user
         return ResponseEntity.ok(communityService.createCommunity(dto));
+    }
+
+    @PostMapping("/{communityId}/join")
+    public ResponseEntity<?> joinCommunity(@PathVariable Long communityId, Principal principal) {
+        String email = principal.getName();
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        communityService.joinCommunity(communityId, user.getId());
+        return ResponseEntity.ok("Joined community successfully");
     }
 
 
@@ -62,22 +73,48 @@ public class CommunityController {
         return ResponseEntity.ok(communityService.getCommunitiesByUserMembership(user.getId()));
     }
 
-//    @DeleteMapping("/{id}")
-//    public ResponseEntity<?> deleteCommunity(@PathVariable Long id, Principal principal) {
-//        String email = principal.getName();
-//        User user = userRepository.findByEmail(email)
-//                .orElseThrow(() -> new RuntimeException("User not found"));
-//
-//        Community community = communityService.getCommunity(id);
-//
-//        // Only community creator can delete
-//        if (!community.getCreatedBy().equals(user.getId())) {
-//            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-//        }
-//
-//        communityService.deleteCommunity(id);
-//        return ResponseEntity.ok("Community deleted successfully");
-//    }
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteCommunity(@PathVariable Long id, Principal principal) {
+        String email = principal.getName();
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        Community community = communityService.getCommunityEntity(id);
+
+        // Only community creator can delete
+        if (!community.getCreatedBy().getId().equals(user.getId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        communityService.deleteCommunity(id);
+        return ResponseEntity.ok("Community deleted successfully");
+    }
+
+    @GetMapping("/{communityId}/members")
+    public ResponseEntity<List<UserDto>> getCommunityMembers(@PathVariable Long communityId) {
+        return ResponseEntity.ok(communityService.getCommunityMembers(communityId));
+    }
+
+    @DeleteMapping("/{communityId}/members/{userId}")
+    public ResponseEntity<?> removeCommunityMember(
+            @PathVariable Long communityId,
+            @PathVariable Long userId,
+            Principal principal) {
+
+        String email = principal.getName();
+        User currentUser = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        Community community = communityService.getCommunityEntity(communityId);
+
+        // Only community creator can remove members
+        if (!community.getCreatedBy().getId().equals(currentUser.getId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        communityService.removeMember(communityId, userId);
+        return ResponseEntity.ok("Member removed successfully");
+    }
 
 
 }

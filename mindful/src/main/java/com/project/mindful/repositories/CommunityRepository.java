@@ -11,6 +11,10 @@ import java.util.Optional;
 @Repository
 public interface CommunityRepository extends JpaRepository<Community, Long> {
     Optional<Community> findByName(String name);
-    List<Community> findByCreatedBy_Id(Long userId); // Add this method
+    List<Community> findByCreatedBy_Id(Long createdById);// Add this method
     User id(Long id);
+    List<Community> findByCreatedBy(User createdBy);
+
+    // If you have the ID field directly:
+    List<Community> findByCreatedById(Long createdById);
 }
