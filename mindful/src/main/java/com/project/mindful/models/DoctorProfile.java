@@ -42,4 +42,21 @@ public class DoctorProfile {
     @Column(nullable = false, length = 20)
     @Builder.Default
     private BadgeTier badgeTier = BadgeTier.NOVICE;
+
+
+    // ✅ NEW: Add ranking metrics to existing class
+    @Builder.Default
+    private Integer totalPoints = 0;
+
+    @Builder.Default
+    private Integer communitiesCreated = 0;
+
+    @Builder.Default
+    private Integer postsCreated = 0;
+
+    @Builder.Default
+    private Integer patientsHelped = 0;
+
+    @Builder.Default
+    private Integer engagementScore = 0;
 }

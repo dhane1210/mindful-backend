@@ -5,6 +5,8 @@ import com.project.mindful.dtos.UserDto;
 import com.project.mindful.dtos.UserLoginRequest;
 import com.project.mindful.dtos.UserRegisterRequest;
 import com.project.mindful.enums.MentalState;
+import com.project.mindful.enums.Role;
+import com.project.mindful.enums.UserStatus;
 
 import java.util.List;
 
@@ -17,5 +19,6 @@ public interface UserService {
     void updateMentalState(Long userId, MentalState state);
     UserDto getUserByEmail(String email);
 
-
+    List<UserDto> findUsersByStatusAndRole(UserStatus status, Role role);
+    UserDto updateUserStatus(Long userId, UserStatus newStatus);
 }

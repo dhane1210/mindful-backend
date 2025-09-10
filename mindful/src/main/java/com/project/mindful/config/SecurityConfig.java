@@ -53,9 +53,14 @@ public class SecurityConfig {
                         .requestMatchers("/api/blogs/community/**").permitAll()
                         .requestMatchers("/api/doctors/community/**").permitAll()
                         .requestMatchers("/api/doctors/**").permitAll()
+                        .requestMatchers("/api/hospitals/**").permitAll()
+                        .requestMatchers("/api/doctor-ranks/**").permitAll()
                         .requestMatchers("/api/meetings/**").permitAll()
                         .requestMatchers("/api/appointments/**").permitAll()
                         .requestMatchers("/api/auth/register").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/hospitals").hasRole("ADMIN")
+                        .requestMatchers("/api/hospitals/**").hasRole("ADMIN")
                         .requestMatchers("/api/communities/**").permitAll()
                         .requestMatchers("/api/posts/**").permitAll()
                         .requestMatchers("/api/chat/**").permitAll() // Add this for chat endpoints
@@ -76,7 +81,7 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(ALLOWED_ORIGINS);
-        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedMethods(List.of("GET", "POST","PATCH", "PUT", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L); // 1 hour

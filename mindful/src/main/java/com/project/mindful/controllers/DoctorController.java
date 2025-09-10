@@ -136,5 +136,21 @@ public class DoctorController {
         return ResponseEntity.ok(analyses);
     }
 
+    @GetMapping("/leaderboard")
+    public ResponseEntity<List<DoctorProfileDto>> getLeaderboard(
+            @RequestParam(defaultValue = "10") int limit) {
+        return ResponseEntity.ok(doctorService.getLeaderboard(limit));
+    }
+
+    @PostMapping("/{doctorId}/recalculate-rank")
+    public ResponseEntity<DoctorProfileDto> recalculateRank(@PathVariable Long doctorId) {
+        return ResponseEntity.ok(doctorService.recalculateRank(doctorId));
+    }
+
+    @GetMapping("/available")
+    public ResponseEntity<List<DoctorProfileDto>> getAvailableDoctors() {
+        return ResponseEntity.ok(doctorService.getAvailableDoctors());
+    }
+
 
 }

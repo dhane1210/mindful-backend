@@ -18,5 +18,6 @@ public interface CommunityService {
     Community getCommunityEntity(Long id);
     void deleteCommunity(Long id);
     void removeMember(Long communityId, Long userId);
-    
+
+    List<CommunityDto> searchCommunities(String tag, String name);
 }

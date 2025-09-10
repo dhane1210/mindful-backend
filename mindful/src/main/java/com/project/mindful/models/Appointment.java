@@ -1,5 +1,6 @@
 package com.project.mindful.models;
 
+import com.project.mindful.enums.AppointmentStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -13,18 +14,37 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Entity
 @Builder
+@Table(name = "appointments")
 public class Appointment {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @ManyToOne
+    @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
     @ManyToOne
+    @JoinColumn(name = "doctor_id", nullable = false)
     private User doctor;
 
-    private LocalDateTime scheduledAt;
-    private String reason;
-}
+    @ManyToOne
+    @JoinColumn(name = "hospital_id", nullable = false)
+    private Hospital hospital;
 
+    @OneToOne
+    @JoinColumn(name = "availability_slot_id")
+    private AvailabilitySlot availabilitySlot;
+
+    @Column(nullable = false)
+    private LocalDateTime scheduledAt;
+
+    private String reason;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @Builder.Default
+    private AppointmentStatus status = AppointmentStatus.PENDING;
+
+    private String notes;
+}

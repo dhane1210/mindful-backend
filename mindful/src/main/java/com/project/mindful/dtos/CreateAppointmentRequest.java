@@ -8,6 +8,8 @@ import java.time.LocalDateTime;
 public class CreateAppointmentRequest {
     private Long doctorId;
     private Long patientId;
+    private Long hospitalId;
+    private Long availabilitySlotId;
     private LocalDateTime scheduledAt;
     private String reason;
 }

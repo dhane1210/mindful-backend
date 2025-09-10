@@ -3,6 +3,7 @@ package com.project.mindful.services.impl;
 import com.project.mindful.dtos.CommunityDto;
 import com.project.mindful.dtos.UserDto;
 import com.project.mindful.enums.CommunityRole;
+import com.project.mindful.enums.Role;
 import com.project.mindful.models.Community;
 import com.project.mindful.models.CommunityMember;
 import com.project.mindful.models.CommunityMemberKey;
@@ -11,6 +12,7 @@ import com.project.mindful.repositories.CommunityMemberRepository;
 import com.project.mindful.repositories.CommunityRepository;
 import com.project.mindful.repositories.UserRepository;
 import com.project.mindful.services.CommunityService;
+import com.project.mindful.services.DoctorService;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
@@ -27,6 +29,7 @@ public class CommunityServiceImpl implements CommunityService {
     private final CommunityMemberRepository memberRepository;
     private final UserRepository userRepository;
     private final ModelMapper modelMapper;
+    private final DoctorService doctorService;
 
     @Override
     public CommunityDto createCommunity(CommunityDto dto) {
@@ -41,6 +44,12 @@ public class CommunityServiceImpl implements CommunityService {
         community.setCreatedBy(creator);
 
         Community saved = communityRepository.save(community);
+
+        // ✅ Update doctor ranking using existing service
+        if (creator.getRole() == Role.DOCTOR) {
+            doctorService.updateCommunityCreation(creator);
+        }
+
 
         return mapToDto(saved);
     }
@@ -148,5 +157,25 @@ public class CommunityServiceImpl implements CommunityService {
     @Override
     public void deleteCommunity(Long id) {
         communityRepository.deleteById(id);
+    }
+
+    @Override
+    public List<CommunityDto> searchCommunities(String tag, String name) {
+        List<Community> communities = communityRepository.findAll();
+
+        return communities.stream()
+                .filter(community -> {
+                    boolean matches = true;
+                    if (tag != null && !tag.trim().isEmpty()) {
+                        matches = community.getTopicTag() != null &&
+                                community.getTopicTag().toLowerCase().contains(tag.toLowerCase());
+                    }
+                    if (name != null && !name.trim().isEmpty()) {
+                        matches = matches && community.getName().toLowerCase().contains(name.toLowerCase());
+                    }
+                    return matches;
+                })
+                .map(this::mapToDto)
+                .collect(Collectors.toList());
     }
 }

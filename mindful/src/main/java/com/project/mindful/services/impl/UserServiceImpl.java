@@ -6,6 +6,7 @@ import com.project.mindful.dtos.UserLoginRequest;
 import com.project.mindful.dtos.UserRegisterRequest;
 import com.project.mindful.enums.MentalState;
 import com.project.mindful.enums.Role;
+import com.project.mindful.enums.UserStatus;
 import com.project.mindful.models.DoctorProfile;
 import com.project.mindful.models.User;
 import com.project.mindful.repositories.DoctorProfileRepository;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static com.project.mindful.enums.BadgeTier.NOVICE;
 
@@ -113,6 +115,25 @@ public class UserServiceImpl implements UserService {
         return userRepository.findByEmail(email)
                 .map(user -> modelMapper.map(user, UserDto.class))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+    }
+
+    @Override
+    public List<UserDto> findUsersByStatusAndRole(UserStatus status, Role role) {
+        List<User> users = userRepository.findByStatusAndRole(status, role);
+        return users.stream()
+                .map(user -> modelMapper.map(user, UserDto.class))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public UserDto updateUserStatus(Long userId, UserStatus newStatus) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
+
+        user.setStatus(newStatus);
+        User updatedUser = userRepository.save(user);
+
+        return modelMapper.map(updatedUser, UserDto.class);
     }
 
 }

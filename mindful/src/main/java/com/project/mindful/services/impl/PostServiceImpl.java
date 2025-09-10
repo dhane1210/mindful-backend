@@ -1,6 +1,7 @@
 package com.project.mindful.services.impl;
 
 import com.project.mindful.dtos.PostDto;
+import com.project.mindful.enums.Role;
 import com.project.mindful.models.Post;
 import com.project.mindful.repositories.CommunityRepository;
 import com.project.mindful.repositories.PostRepository;
@@ -43,6 +44,8 @@ public class PostServiceImpl implements PostService {
         }
 
         Post savedPost = postRepository.save(post);
+
+
         PostDto responseDto = modelMapper.map(savedPost, PostDto.class);
 
         if (savedPost.isAnonymous()) {

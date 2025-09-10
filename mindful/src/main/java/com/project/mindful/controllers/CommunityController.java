@@ -116,5 +116,15 @@ public class CommunityController {
         return ResponseEntity.ok("Member removed successfully");
     }
 
+    // In CommunityController.java
+    @GetMapping("/search")
+    public ResponseEntity<List<CommunityDto>> searchCommunities(
+            @RequestParam(required = false) String tag,
+            @RequestParam(required = false) String name) {
+
+        List<CommunityDto> communities = communityService.searchCommunities(tag, name);
+        return ResponseEntity.ok(communities);
+    }
+
 
 }

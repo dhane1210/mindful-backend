@@ -17,4 +17,11 @@ public class DoctorProfileDto {
     private Integer xpPoints;
     private BadgeTier badgeTier;
     private UserDto user;
+
+    // ✅ NEW: Ranking fields
+    private Integer totalPoints;
+    private Integer communitiesCreated;
+    private Integer postsCreated;
+    private Integer patientsHelped;
+    private Integer engagementScore;
 }

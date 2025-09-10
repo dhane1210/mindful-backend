@@ -10,6 +10,7 @@ import lombok.*;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
+import com.project.mindful.enums.UserStatus;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -45,6 +46,12 @@ public class User implements UserDetails {
     @Column(nullable = false, length = 20)
     @Builder.Default
     private Role role = Role.USER;
+
+    // ✅ NEW FIELD: Add status for approval
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    @Builder.Default
+    private UserStatus status = UserStatus.PENDING; // Default to PENDING
 
     /** Updated weekly by the NLP aggregation job */
     @Enumerated(EnumType.STRING)
