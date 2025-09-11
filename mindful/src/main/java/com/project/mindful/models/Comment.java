@@ -1,3 +1,4 @@
+// Comment.java - Updated for nested comments
 package com.project.mindful.models;
 
 import jakarta.persistence.*;
@@ -5,6 +6,8 @@ import jakarta.validation.constraints.*;
 import lombok.*;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "comments")
@@ -29,6 +32,15 @@ public class Comment {
     @NotBlank
     @Lob
     private String body;
+
+    // For nested comments
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_comment_id")
+    private Comment parentComment;
+
+    @OneToMany(mappedBy = "parentComment", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<Comment> replies = new ArrayList<>();
 
     @Builder.Default
     private Boolean isDeleted = false;
