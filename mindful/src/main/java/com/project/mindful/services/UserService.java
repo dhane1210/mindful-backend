@@ -18,7 +18,6 @@ public interface UserService {
     List<UserDto> getAllUsers();
     void updateMentalState(Long userId, MentalState state);
     UserDto getUserByEmail(String email);
-
     List<UserDto> findUsersByStatusAndRole(UserStatus status, Role role);
     UserDto updateUserStatus(Long userId, UserStatus newStatus);
 }

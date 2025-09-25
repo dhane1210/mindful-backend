@@ -38,7 +38,6 @@ public class User implements UserDetails {
     @Column(nullable = false, unique = true, length = 100)
     private String email;
 
-    /** BCrypt / Argon2 hash – never store plain‑text! */
     @NotBlank
     private String passwordHash;
 
@@ -47,13 +46,11 @@ public class User implements UserDetails {
     @Builder.Default
     private Role role = Role.USER;
 
-    // ✅ NEW FIELD: Add status for approval
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Builder.Default
-    private UserStatus status = UserStatus.PENDING; // Default to PENDING
+    private UserStatus status = UserStatus.PENDING;
 
-    /** Updated weekly by the NLP aggregation job */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Builder.Default
@@ -65,7 +62,6 @@ public class User implements UserDetails {
 
     private Instant updatedAt;
 
-    // set timestamps automatically -----------------------------------------
     @PrePersist
     void onCreate() {
         createdAt = Instant.now();

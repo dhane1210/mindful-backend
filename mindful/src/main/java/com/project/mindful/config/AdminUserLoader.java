@@ -18,16 +18,14 @@ public class AdminUserLoader implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        // Check if admin already exists
         if (userRepository.findByEmail("admin@mindful.com").isEmpty()) {
             User admin = User.builder()
                     .username("admin")
                     .email("admin@mindful.com")
-                    .passwordHash(passwordEncoder.encode("admin")) // Encrypts the password "admin"
+                    .passwordHash(passwordEncoder.encode("admin"))
                     .role(Role.ADMIN)
-                    .status(UserStatus.ACTIVE) // Admin is active immediately
+                    .status(UserStatus.ACTIVE)
                     .build();
-
             userRepository.save(admin);
             System.out.println("✅ Default admin user created: admin@mindful.com / admin");
         }

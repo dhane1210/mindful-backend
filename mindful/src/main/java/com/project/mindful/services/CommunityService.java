@@ -12,7 +12,6 @@ public interface CommunityService {
     List<CommunityDto> getCommunitiesByCreator(Long creatorId);
     CommunityDto getCommunity(Long id);
     void joinCommunity(Long communityId, Long userId);
-    void leaveCommunity(Long communityId, Long userId);
     List<UserDto> getCommunityMembers(Long communityId);
     List<CommunityDto> getCommunitiesByUserMembership(Long userId);
     Community getCommunityEntity(Long id);

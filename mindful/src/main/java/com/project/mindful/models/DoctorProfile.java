@@ -16,12 +16,12 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @Builder
 public class DoctorProfile {
-    /** Share primary key with User (1‑to‑1) */
+
     @Id
     private Long id;
 
     @OneToOne(fetch = FetchType.LAZY)
-    @MapsId                     // uses same PK value as User.id
+    @MapsId
     @JoinColumn(name = "id")
     private User user;
 
@@ -43,8 +43,6 @@ public class DoctorProfile {
     @Builder.Default
     private BadgeTier badgeTier = BadgeTier.NOVICE;
 
-
-    // ✅ NEW: Add ranking metrics to existing class
     @Builder.Default
     private Integer totalPoints = 0;
 

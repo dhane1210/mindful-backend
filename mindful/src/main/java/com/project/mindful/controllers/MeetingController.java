@@ -58,7 +58,6 @@ public class MeetingController {
     }
 
     private Long getUserIdFromPrincipal(UserDetails userDetails) {
-        // Implement based on your user service
         return userRepository.findByEmail(userDetails.getUsername())
                 .orElseThrow(() -> new RuntimeException("User not found"))
                 .getId();

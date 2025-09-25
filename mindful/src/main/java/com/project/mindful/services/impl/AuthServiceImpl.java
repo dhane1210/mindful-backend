@@ -48,7 +48,6 @@ public class AuthServiceImpl implements AuthService {
         User savedUser = userRepository.save(user);
         System.out.println("✅ User registered: " + savedUser.getEmail() + " with role: " + savedUser.getRole());
 
-        // ✅ Create doctor profile using existing system
         if (savedUser.getRole() == Role.DOCTOR) {
             System.out.println("🩺 Creating doctor profile for: " + savedUser.getEmail());
 
@@ -58,7 +57,7 @@ public class AuthServiceImpl implements AuthService {
                     .specialty("General")
                     .xpPoints(0)
                     .badgeTier(BadgeTier.NOVICE)
-                    .totalPoints(0) // ✅ Initialize ranking fields
+                    .totalPoints(0)
                     .communitiesCreated(0)
                     .postsCreated(0)
                     .patientsHelped(0)

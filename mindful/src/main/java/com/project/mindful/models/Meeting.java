@@ -38,7 +38,7 @@ public class Meeting {
     private Instant endTime;
 
     @Column(nullable = false)
-    private String meetingId; // UUID for WebRTC room
+    private String meetingId;
 
     @Builder.Default
     private Instant createdAt = Instant.now();

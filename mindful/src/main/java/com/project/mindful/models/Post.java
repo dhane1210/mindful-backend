@@ -30,14 +30,14 @@ public class Post {
     @Size(max = 120)
     private String title;
 
-    private String imageUrl; // Added for image
+    private String imageUrl;
 
     @NotBlank
     @Lob
     private String body;
 
     @Builder.Default
-    private boolean anonymous = false; // Use primitive boolean
+    private boolean anonymous = false;
 
     @Builder.Default
     private Boolean isDeleted = false;

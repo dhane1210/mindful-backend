@@ -59,30 +59,25 @@ public class DoctorController {
     public ResponseEntity<Map<String, Object>> getDoctorStats(@PathVariable Long id) {
         Map<String, Object> stats = new HashMap<>();
 
-        // Get doctor's communities
         List<Community> communities = communityRepository.findByCreatedBy_Id(id);
         stats.put("totalCommunities", communities.size());
 
-        // Get total members across all communities
         int totalMembers = communities.stream()
                 .mapToInt(community -> community.getMembers().size())
                 .sum();
         stats.put("totalMembers", totalMembers);
 
-        // Get unique patients (users in doctor's communities)
         Set<User> patients = communities.stream()
                 .flatMap(community -> community.getMembers().stream())
-                .map(CommunityMember::getUser)  // ✅ extract User
+                .map(CommunityMember::getUser)
                 .collect(Collectors.toSet());
         stats.put("totalPatients", patients.size());
 
-        // Get NLP analyses from doctor's communities
         List<NlpResult> nlpResults = nlpResultRepository.findByCommunityIdIn(
                 communities.stream().map(Community::getId).collect(Collectors.toList())
         );
         stats.put("totalAnalyses", nlpResults.size());
 
-        // Prediction distribution
         Map<String, Long> predictionDistribution = nlpResults.stream()
                 .collect(Collectors.groupingBy(NlpResult::getPrediction, Collectors.counting()));
         stats.put("predictionDistribution", predictionDistribution);
@@ -122,7 +117,6 @@ public class DoctorController {
             @PathVariable Long doctorId,
             @PathVariable Long patientId) {
 
-        // Verify doctor has access to this patient
         List<Community> doctorCommunities = communityRepository.findByCreatedBy_Id(doctorId);
         boolean hasAccess = doctorCommunities.stream()
                 .anyMatch(community -> community.getMembers().stream()
@@ -151,6 +145,4 @@ public class DoctorController {
     public ResponseEntity<List<DoctorProfileDto>> getAvailableDoctors() {
         return ResponseEntity.ok(doctorService.getAvailableDoctors());
     }
-
-
 }

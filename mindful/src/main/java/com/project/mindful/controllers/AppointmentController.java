@@ -36,7 +36,6 @@ public class AppointmentController {
         User user = userRepo.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        // Set the patient ID to the current user
         request.setPatientId(user.getId());
 
         return ResponseEntity.ok(appointmentService.createAppointment(request));
@@ -62,7 +61,6 @@ public class AppointmentController {
         User doctor = userRepo.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Doctor not found"));
 
-        // Verify the appointment belongs to this doctor
         AppointmentDto appointment = appointmentService.updateAppointmentStatus(appointmentId, request);
         if (!appointment.getDoctorId().equals(doctor.getId())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
@@ -71,7 +69,6 @@ public class AppointmentController {
         return ResponseEntity.ok(appointment);
     }
 
-    // Doctor availability management
     @GetMapping("/doctor/availability")
     public ResponseEntity<List<AvailabilitySlotDto>> getMyAvailability(Principal principal) {
         String email = principal.getName();
@@ -106,7 +103,6 @@ public class AppointmentController {
         return ResponseEntity.ok().build();
     }
 
-    // Doctor hospital management
     @GetMapping("/doctor/hospitals")
     public ResponseEntity<List<HospitalDto>> getMyHospitals(Principal principal) {
         String email = principal.getName();
@@ -142,7 +138,7 @@ public class AppointmentController {
         return removed ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
     }
 
-    // Statistics
+
     @GetMapping("/doctor/stats")
     public ResponseEntity<AppointmentStatsDto> getMyStats(Principal principal) {
         String email = principal.getName();
@@ -154,7 +150,6 @@ public class AppointmentController {
 
     @GetMapping("/doctor/{doctorId}/hospitals")
     public ResponseEntity<List<HospitalDto>> getDoctorHospitals(@PathVariable Long doctorId) {
-        // You might want to add authentication/authorization checks here
         return ResponseEntity.ok(appointmentService.getDoctorHospitals(doctorId));
     }
 

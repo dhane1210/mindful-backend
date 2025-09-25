@@ -42,7 +42,7 @@ public class Reaction {
     @Builder.Default
     private Instant createdAt = Instant.now();
 
-    // Ensure either post or comment is set, but not both
+
     @PrePersist
     @PreUpdate
     private void validate() {

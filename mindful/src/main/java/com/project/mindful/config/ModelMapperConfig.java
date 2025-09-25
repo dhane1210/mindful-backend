@@ -20,7 +20,6 @@ public class ModelMapperConfig {
                 .setFieldMatchingEnabled(true)
                 .setFieldAccessLevel(org.modelmapper.config.Configuration.AccessLevel.PRIVATE);
 
-        // ✅ Custom mapping: Community.createdBy (User) → CommunityDto.createdBy (Long)
         mapper.typeMap(Community.class, CommunityDto.class)
                 .addMappings(m -> m.map(src -> src.getCreatedBy().getId(), CommunityDto::setCreatedBy));
 
