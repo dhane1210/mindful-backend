@@ -20,11 +20,11 @@ public class NlpResult {
     private Long id;
 
     @Column(nullable = false)
-    private Long sourceId; // ID of the blog or post
+    private Long sourceId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private ContentType contentType; // BLOG or POST
+    private ContentType contentType;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")

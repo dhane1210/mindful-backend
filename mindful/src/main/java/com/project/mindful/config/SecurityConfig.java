@@ -30,16 +30,15 @@ public class SecurityConfig {
     private final JwtFilter jwtFilter;
     private final UserDetailsServiceImpl userDetailsService;
 
-    // List of allowed frontend ports
     private static final List<String> ALLOWED_ORIGINS = List.of(
-            "http://localhost:5173",  // Default Vite port
-            "http://localhost:5174",  // User 2 port
-            "http://localhost:5175",  // User 3 port
-            "http://localhost:5176",  // User 4 port
-            "http://localhost:5177",  // User 5 port
-            "http://localhost:5178",  // User 6 port
-            "http://localhost:5179",  // User 7 port
-            "http://localhost:5180"   // User 8 port
+            "http://localhost:5173",
+            "http://localhost:5174",
+            "http://localhost:5175",
+            "http://localhost:5176",
+            "http://localhost:5177",
+            "http://localhost:5178",
+            "http://localhost:5179",
+            "http://localhost:5180"
     );
 
     @Bean
@@ -66,7 +65,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/hospitals/**").hasRole("ADMIN")
                         .requestMatchers("/api/communities/**").permitAll()
                         .requestMatchers("/api/posts/**").permitAll()
-                        .requestMatchers("/api/chat/**").permitAll() // Add this for chat endpoints
+                        .requestMatchers("/api/chat/**").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/user/**").hasRole("USER")
                         .anyRequest().authenticated()
@@ -79,7 +78,6 @@ public class SecurityConfig {
         return http.build();
     }
 
-    // Add this bean for proper CORS configuration
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();

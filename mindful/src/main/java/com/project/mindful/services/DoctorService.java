@@ -9,8 +9,6 @@ public interface DoctorService {
     DoctorProfileDto getDoctorProfile(Long doctorId);
     void awardBadge(Long doctorId, String badgeTier);
     List<DoctorProfileDto> getTopDoctors();
-
-    // ✅ NEW: Ranking methods
     DoctorProfileDto updateCommunityCreation(User doctor);
     DoctorProfileDto updatePostCreation(User doctor);
     DoctorProfileDto updatePatientInteraction(User doctor);

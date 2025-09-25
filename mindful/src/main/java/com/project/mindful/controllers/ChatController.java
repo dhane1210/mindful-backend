@@ -24,7 +24,6 @@ public class ChatController {
             @RequestBody ChatMessageDto chatMessageDto,
             @AuthenticationPrincipal UserDetails userDetails) {
 
-        // Get current user info if not provided
         if (chatMessageDto.getUserId() == null || chatMessageDto.getUsername() == null) {
             User currentUser = userRepository.findByEmail(userDetails.getUsername())
                     .orElseThrow(() -> new RuntimeException("User not found"));

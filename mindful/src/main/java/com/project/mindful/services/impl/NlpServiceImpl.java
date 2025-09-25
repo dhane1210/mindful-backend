@@ -25,7 +25,7 @@ public class NlpServiceImpl implements NlpService {
     private final ModelMapper modelMapper;
     private final RestTemplate restTemplate;
 
-    @Value("${nlp.service.url:http://localhost:5000/predict}")
+    @Value("${nlp.service.url:http://localhost:5001/predict}")
     private String nlpServiceUrl;
 
     @Override

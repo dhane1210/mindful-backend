@@ -11,7 +11,6 @@ public interface AppointmentService {
     AppointmentDto createAppointment(CreateAppointmentRequest request);
     AppointmentDto updateAppointmentStatus(Long appointmentId, UpdateAppointmentStatusRequest request);
 
-    // New methods for doctor dashboard
     List<AvailabilitySlotDto> getDoctorAvailability(Long doctorId);
     AvailabilitySlotDto createAvailabilitySlot(User doctor, CreateAvailabilityRequest request);
     void deleteAvailabilitySlot(Long slotId, User doctor);
@@ -19,7 +18,6 @@ public interface AppointmentService {
     boolean addHospitalToDoctor(User doctor, Long hospitalId);
     boolean removeHospitalFromDoctor(User doctor, Long hospitalId);
 
-    // Statistics
     AppointmentStatsDto getDoctorAppointmentStats(Long doctorId);
     List<AvailabilitySlotDto> getDoctorAvailabilityForHospital(Long doctorId, Long hospitalId);
 

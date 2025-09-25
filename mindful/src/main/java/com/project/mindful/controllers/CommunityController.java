@@ -23,10 +23,10 @@ public class CommunityController {
 
     @PostMapping
     public ResponseEntity<CommunityDto> create(@RequestBody CommunityDto dto, Principal principal) {
-        String email = principal.getName(); // this is the username from the JWT
+        String email = principal.getName();
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
-        dto.setCreatedBy(user.getId()); // Inject the ID from authenticated user
+        dto.setCreatedBy(user.getId());
         return ResponseEntity.ok(communityService.createCommunity(dto));
     }
 
@@ -81,7 +81,6 @@ public class CommunityController {
 
         Community community = communityService.getCommunityEntity(id);
 
-        // Only community creator can delete
         if (!community.getCreatedBy().getId().equals(user.getId())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
@@ -107,7 +106,6 @@ public class CommunityController {
 
         Community community = communityService.getCommunityEntity(communityId);
 
-        // Only community creator can remove members
         if (!community.getCreatedBy().getId().equals(currentUser.getId())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
@@ -116,7 +114,6 @@ public class CommunityController {
         return ResponseEntity.ok("Member removed successfully");
     }
 
-    // In CommunityController.java
     @GetMapping("/search")
     public ResponseEntity<List<CommunityDto>> searchCommunities(
             @RequestParam(required = false) String tag,

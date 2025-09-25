@@ -30,7 +30,7 @@ public class StorageService {
         Path destinationFile = this.rootLocation.resolve(Paths.get(filename)).normalize().toAbsolutePath();
         try {
             file.transferTo(destinationFile);
-            return "/uploads/" + filename; // URL, assume served from /uploads
+            return "/uploads/" + filename;
         } catch (IOException e) {
             throw new RuntimeException("Failed to store file", e);
         }
