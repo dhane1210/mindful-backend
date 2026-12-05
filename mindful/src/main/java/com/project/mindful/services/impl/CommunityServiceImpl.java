@@ -92,7 +92,6 @@ public class CommunityServiceImpl implements CommunityService {
         memberRepository.save(member);
     }
 
-    @Override
     public void leaveCommunity(Long communityId, Long userId) {
 
     }
