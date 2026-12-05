@@ -46,3 +46,59 @@ Java 17.0.21.1, Maven Wrapper 3.9.10, and disposable MySQL 8.0.44 passed `bash .
 Fresh startup created 18 application tables whose normalized DDL matched the committed Task 2.5 backend. Flyway recorded one successful SQL V1 entry. Restart preserved the schema and history, and the MySQL statement log recorded no schema-changing SQL from the app. An edited temporary V1 copy failed with a checksum mismatch before Hibernate startup. The original V1 then started successfully.
 
 The nonempty disposable reference database refused startup without Flyway history. An explicit Flyway baseline at version 1 added a single successful `BASELINE` record and preserved the schema and existing hospital rows. The next startup reported no pending migrations and passed Hibernate validation.
+
+## Synthetic demo environment
+
+Use Java 17 and start the standalone demo MySQL service from the repository root. It uses the `mindful-demo` Compose project, its own named volume, and host port 3307 unless you set `DEMO_MYSQL_PORT`. The MySQL image provisions the `mindful_demo` database account against the demo catalog.
+
+```bash
+cp demo.env.example .env.demo
+```
+
+Fill in the blank values in the ignored `.env.demo` file using private secrets. Use `openssl rand -hex 32` for `JWT_SECRET`. Use distinct demo passwords with at least 16 characters after trimming and at most 72 UTF-8 bytes. Use shell-compatible values or quotes because the Maven commands source this file. Then run:
+
+```bash
+docker compose --env-file .env.demo -f compose.demo.yaml -p mindful-demo up -d --wait
+
+set -a
+source ./.env.demo
+set +a
+export SPRING_PROFILES_ACTIVE=demo MINDFUL_DEMO_ENABLED=true
+export SPRING_DATASOURCE_USERNAME=mindful_demo
+export SPRING_DATASOURCE_PASSWORD="$DEMO_MYSQL_PASSWORD"
+export SPRING_DATASOURCE_URL="jdbc:mysql://127.0.0.1:${DEMO_MYSQL_PORT:-3307}/mindful_demo?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+(cd mindful && bash ./mvnw spring-boot:run)
+```
+
+For IntelliJ, use JDK 17 and the `mindful/` working directory. Set the same Spring variables, `JWT_SECRET`, `MINDFUL_DEMO_USER_PASSWORD` and `MINDFUL_DEMO_DOCTOR_PASSWORD` in a private run configuration. Demo seeding requires both the profile and the explicit flag. Flyway must use the application datasource. Use the standard startup configuration for ordinary development.
+
+Sign in at `POST /api/auth/login` with `rowan@mindful-demo.test` or `mira@mindful-demo.test` using the configured user password, or `doctor@mindful-demo.test` using the configured doctor password. Explore the Evening Reset Circle, its discussion and chat, and its check-in meeting. Rowan has a pending appointment at Silver Fern Clinic, and the doctor has a second open slot. The standard hospital loader still supplies three default hospitals on a fresh database. If you need an administrator, use the separate secure provisioning flow and disable it after its first successful startup.
+
+Fixture data is installed once. Normal restarts preserve edits and stored passwords, including when the configured seed password values change. Changes to reserved identity fields can cause startup to report a collision. Start one backend for the first startup on a fresh demo volume so the existing hospital and optional administrator loaders can complete. The fixture lock covers demo seeding and needs two database connections. Runtime NLP requests still require a configured Flask service and valid result provenance.
+
+### Reset the disposable demo database
+
+Stop the backend, then inspect the demo project from the repository root:
+
+```bash
+docker compose --env-file .env.demo -f compose.demo.yaml -p mindful-demo ps -a
+docker volume inspect mindful-demo_demo-mysql-data
+```
+
+Confirm that the project and volume are the disposable demo resources and that their contents can be discarded. Remove the demo database volume, recreate the service, and run the same backend startup commands:
+
+```bash
+docker compose --env-file .env.demo -f compose.demo.yaml -p mindful-demo down --volumes
+docker compose --env-file .env.demo -f compose.demo.yaml -p mindful-demo up -d --wait
+```
+
+Resetting deletes all data in that demo database and refreshes appointment and meeting dates on the next seed. It also applies the current demo account passwords. Use the same Compose file and explicitly selected demo project for every reset.
+
+
+### Task 3.2 verification results
+
+Java 17 and disposable MySQL 8.0.44 passed the full Maven build with 56 tests and zero failures, errors, or skips. The normalized 18-table DDL, V1 file and recorded checksum, and resolved Maven dependency tree matched Task 3.1.
+
+Default startup, the profile alone, and the opt-in flag alone inserted zero demo fixtures. The database guard rejected a wrong catalog and separate Flyway connection settings before migration. A late meeting insert failure rolled back the entire fixture graph, including scheduling and chat. A reserved identity collision stopped startup without appending fixtures. A successful retry seeded the expected records, and parallel seed attempts left one dataset and released the advisory lock.
+
+The demo user, doctor, and separately provisioned administrator could sign in. The appointment, availability, chat, and meeting endpoints returned the seeded records. Restart preserved an edited post, unrelated hospital, generated IDs, scheduling dates, and password hashes, even with a changed seed password. Startup generated zero Flask requests and zero NLP results.

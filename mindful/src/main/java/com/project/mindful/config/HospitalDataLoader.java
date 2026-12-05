@@ -4,12 +4,14 @@ import com.project.mindful.models.Hospital;
 import com.project.mindful.repositories.HospitalRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 // HospitalDataLoader.java
 @Component
+@Order(0)
 @RequiredArgsConstructor
 public class HospitalDataLoader implements CommandLineRunner {
 
