@@ -1,7 +1,5 @@
 package com.project.mindful.config;
 
-import com.project.mindful.services.impl.CustomUserDetailsService;
-import com.project.mindful.services.JwtService;
 import com.project.mindful.services.impl.UserDetailsServiceImpl;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -106,7 +104,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public PasswordEncoder passwordEncoder() {
+    public static PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 }

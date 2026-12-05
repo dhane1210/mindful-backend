@@ -11,6 +11,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.security.Key;
 import java.util.Date;
+import java.util.HexFormat;
 import java.util.function.Function;
 
 @Service
@@ -24,7 +25,11 @@ public class JwtServiceImpl implements JwtService {
 
     @PostConstruct
     public void init() {
-        this.secretKey = Keys.hmacShaKeyFor(secretKeyString.getBytes());
+        if (!secretKeyString.matches("[0-9a-fA-F]{64}")
+                || secretKeyString.toLowerCase(java.util.Locale.ROOT).matches("(.{1,8})\\1+")) {
+            throw new IllegalStateException("JWT_SECRET must be a randomly generated 32-byte hexadecimal value");
+        }
+        this.secretKey = Keys.hmacShaKeyFor(HexFormat.of().parseHex(secretKeyString));
     }
 
     @Override
@@ -45,11 +50,12 @@ public class JwtServiceImpl implements JwtService {
     @Override
     public boolean validateToken(String token, UserDetails userDetails) {
         final String username = extractUsername(token);
-        return username.equals(userDetails.getUsername()) && !isTokenExpired(token);
+        return username != null && username.equals(userDetails.getUsername()) && !isTokenExpired(token);
     }
 
     private boolean isTokenExpired(String token) {
-        return extractExpiration(token).before(new Date());
+        Date expiration = extractExpiration(token);
+        return expiration == null || expiration.before(new Date());
     }
 
     private Date extractExpiration(String token) {
