@@ -101,7 +101,7 @@ public class DoctorControllerTest {
         doctorProfileDto.setSpecialty("Psychiatry");
         doctorProfileDto.setXpPoints(100);
         doctorProfileDto.setBadgeTier(BadgeTier.NOVICE);
-        doctorProfileDto.setUser(userDto);
+        doctorProfileDto.setUser(new com.project.mindful.dtos.RosterUserDto(1L, "doctor", userDto.getRole(), null));
 
         user = new User();
         user.setId(2L);
@@ -114,6 +114,10 @@ public class DoctorControllerTest {
                 .password("password")
                 .authorities(new SimpleGrantedAuthority("ROLE_DOCTOR"))
                 .build();
+
+        User doctor = new User();
+        doctor.setId(1L);
+        when(userRepository.findByEmail("doctor@gmail.com")).thenReturn(java.util.Optional.of(doctor));
 
         community = new Community();
         community.setId(1L);
@@ -192,11 +196,11 @@ public class DoctorControllerTest {
     void testGetDoctorStats_Success_Returns200() throws Exception {
         // Arrange
         when(communityRepository.findByCreatedBy_Id(1L)).thenReturn(Collections.singletonList(community));
-        when(nlpResultRepository.findByCommunityIdIn(anyList())).thenReturn(Collections.singletonList(nlpResult));
         community.setMembers(Collections.singletonList(communityMember));
 
         // Act & Assert
         mockMvc.perform(get("/api/doctors/1/stats")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(userDetails))
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
     }
@@ -206,10 +210,10 @@ public class DoctorControllerTest {
         // Arrange
         when(communityRepository.findByCreatedBy_Id(1L)).thenReturn(Collections.singletonList(community));
         community.setMembers(Collections.singletonList(communityMember));
-        when(modelMapper.map(user, UserDto.class)).thenReturn(userDto);
 
         // Act & Assert
         mockMvc.perform(get("/api/doctors/1/patients")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(userDetails))
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
     }
@@ -221,32 +225,24 @@ public class DoctorControllerTest {
 
         // Act & Assert
         mockMvc.perform(get("/api/doctors/1/patients")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(userDetails))
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isInternalServerError());
     }
 
     @Test
-    void testGetPatientAnalyses_Success_Returns200() throws Exception {
-        // Arrange
-        when(communityRepository.findByCreatedBy_Id(1L)).thenReturn(Collections.singletonList(community));
+    void testDoctorCannotReadIndividualAnalysisEvenWithCommunityMembership() throws Exception {
         community.setMembers(Collections.singletonList(communityMember));
-        when(nlpService.getResultsByUser(2L)).thenReturn(Collections.singletonList(nlpResultDto));
-
-        // Act & Assert
         mockMvc.perform(get("/api/doctors/1/patients/2/analyses")
-                        .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk());
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(userDetails)))
+                .andExpect(status().isForbidden());
+        org.mockito.Mockito.verifyNoInteractions(nlpService);
     }
 
     @Test
-    void testGetPatientAnalyses_NoAccess_Returns403() throws Exception {
-        // Arrange
-        when(communityRepository.findByCreatedBy_Id(1L)).thenReturn(Collections.singletonList(community));
-        community.setMembers(Collections.emptyList()); // No members, so no access
-
-        // Act & Assert
-        mockMvc.perform(get("/api/doctors/1/patients/2/analyses")
-                        .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isForbidden());
+    void testAnonymousCannotReadIndividualAnalysis() throws Exception {
+        mockMvc.perform(get("/api/doctors/1/patients/2/analyses"))
+                .andExpect(status().isUnauthorized());
+        org.mockito.Mockito.verifyNoInteractions(nlpService);
     }
 }

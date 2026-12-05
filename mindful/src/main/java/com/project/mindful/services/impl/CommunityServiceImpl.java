@@ -1,7 +1,7 @@
 package com.project.mindful.services.impl;
 
 import com.project.mindful.dtos.CommunityDto;
-import com.project.mindful.dtos.UserDto;
+import com.project.mindful.dtos.RosterUserDto;
 import com.project.mindful.enums.CommunityRole;
 import com.project.mindful.enums.Role;
 import com.project.mindful.models.Community;
@@ -14,6 +14,8 @@ import com.project.mindful.repositories.UserRepository;
 import com.project.mindful.services.CommunityService;
 import com.project.mindful.services.DoctorService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 
@@ -97,7 +99,7 @@ public class CommunityServiceImpl implements CommunityService {
     }
 
 //    @Override
-//    public List<UserDto> getCommunityMembers(Long communityId) {
+//    public List<RosterUserDto> getCommunityMembers(Long communityId) {
 //        return memberRepository.findByCommunityId(communityId).stream()
 //                .map(member -> modelMapper.map(member.getUser(), UserDto.class))
 //                .toList();
@@ -139,11 +141,17 @@ public class CommunityServiceImpl implements CommunityService {
     }
 
     @Override
-    public List<UserDto> getCommunityMembers(Long communityId) {
-        Community community = getCommunityEntity(communityId);
+    public List<RosterUserDto> getCommunityMembers(Long communityId, Long callerId) {
+        Community community = communityRepository.findById(communityId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        User creator = community.getCreatedBy();
+        boolean callerIsCreator = creator != null && creator.getId().equals(callerId);
+        if (!callerIsCreator && !memberRepository.existsByCommunityIdAndUserId(communityId, callerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
         return community.getMembers().stream()
                 .map(CommunityMember::getUser)
-                .map(user -> modelMapper.map(user, UserDto.class))
+                .map(RosterUserDto::from)
                 .collect(Collectors.toList());
     }
 

@@ -1,7 +1,7 @@
 package com.project.mindful.controllers;
 
 import com.project.mindful.dtos.MeetingDto;
-import com.project.mindful.dtos.UserDto;
+import com.project.mindful.dtos.RosterUserDto;
 import com.project.mindful.repositories.UserRepository;
 import com.project.mindful.services.MeetingService;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +22,9 @@ public class MeetingController {
 
 
     @PostMapping
-    public ResponseEntity<MeetingDto> createMeeting(@RequestBody MeetingDto dto) {
+    public ResponseEntity<MeetingDto> createMeeting(@RequestBody MeetingDto dto,
+                                                     @AuthenticationPrincipal UserDetails userDetails) {
+        dto.setHostId(getUserIdFromPrincipal(userDetails));
         return ResponseEntity.ok(meetingService.createMeeting(dto));
     }
 
@@ -53,8 +55,9 @@ public class MeetingController {
     }
 
     @GetMapping("/{meetingId}/attendees")
-    public ResponseEntity<List<UserDto>> getAttendees(@PathVariable Long meetingId) {
-        return ResponseEntity.ok(meetingService.getMeetingAttendees(meetingId));
+    public ResponseEntity<List<RosterUserDto>> getAttendees(@PathVariable Long meetingId,
+                                                            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(meetingService.getMeetingAttendees(meetingId, getUserIdFromPrincipal(userDetails)));
     }
 
     private Long getUserIdFromPrincipal(UserDetails userDetails) {

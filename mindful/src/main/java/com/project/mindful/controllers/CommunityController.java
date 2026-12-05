@@ -1,7 +1,7 @@
 package com.project.mindful.controllers;
 
 import com.project.mindful.dtos.CommunityDto;
-import com.project.mindful.dtos.UserDto;
+import com.project.mindful.dtos.RosterUserDto;
 import com.project.mindful.models.Community;
 import com.project.mindful.models.User;
 import com.project.mindful.repositories.UserRepository;
@@ -42,8 +42,12 @@ public class CommunityController {
 
 
     @PostMapping("/{communityId}/join/{userId}")
-    public ResponseEntity<?> joinCommunity(@PathVariable Long communityId, @PathVariable Long userId) {
-        communityService.joinCommunity(communityId, userId);
+    public ResponseEntity<?> joinCommunity(@PathVariable Long communityId, @PathVariable Long userId, Principal principal) {
+        Long callerId = callerId(principal);
+        if (!callerId.equals(userId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        communityService.joinCommunity(communityId, callerId);
         return ResponseEntity.ok("Joined successfully");
     }
 
@@ -90,8 +94,14 @@ public class CommunityController {
     }
 
     @GetMapping("/{communityId}/members")
-    public ResponseEntity<List<UserDto>> getCommunityMembers(@PathVariable Long communityId) {
-        return ResponseEntity.ok(communityService.getCommunityMembers(communityId));
+    public ResponseEntity<List<RosterUserDto>> getCommunityMembers(@PathVariable Long communityId, Principal principal) {
+        return ResponseEntity.ok(communityService.getCommunityMembers(communityId, callerId(principal)));
+    }
+
+    private Long callerId(Principal principal) {
+        return userRepository.findByEmail(principal.getName())
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(HttpStatus.UNAUTHORIZED))
+                .getId();
     }
 
     @DeleteMapping("/{communityId}/members/{userId}")

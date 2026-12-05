@@ -12,10 +12,11 @@ import java.util.Optional;
 @Repository
 public interface DoctorProfileRepository extends JpaRepository<DoctorProfile, Long> {
     Optional<DoctorProfile> findByLicenseNo(String licenseNo);
-    List<DoctorProfile> findTop5ByOrderByXpPointsDesc();
+    List<DoctorProfile> findTop5ByUserStatusAndUserRoleOrderByXpPointsDesc(
+            com.project.mindful.enums.UserStatus status, com.project.mindful.enums.Role role);
 
     // ✅ NEW: For ranking system
-    @Query("SELECT dp FROM DoctorProfile dp ORDER BY dp.totalPoints DESC")
+    @Query("SELECT dp FROM DoctorProfile dp WHERE dp.user.status = com.project.mindful.enums.UserStatus.ACTIVE AND dp.user.role = com.project.mindful.enums.Role.DOCTOR ORDER BY dp.totalPoints DESC")
     List<DoctorProfile> findTopByOrderByTotalPointsDesc(Pageable pageable);
 
     // Alternative without @Query
@@ -24,6 +25,7 @@ public interface DoctorProfileRepository extends JpaRepository<DoctorProfile, Lo
     @Query("SELECT DISTINCT dp FROM DoctorProfile dp " +
             "JOIN User u ON dp.user.id = u.id " +
             "JOIN AvailabilitySlot a ON a.doctor.id = u.id " +
-            "WHERE a.isAvailable = true AND a.startTime > CURRENT_TIMESTAMP")
+            "WHERE u.status = com.project.mindful.enums.UserStatus.ACTIVE " +
+            "AND u.role = com.project.mindful.enums.Role.DOCTOR AND a.isAvailable = true AND a.startTime > CURRENT_TIMESTAMP")
     List<DoctorProfile> findDoctorsWithAvailability();
 }

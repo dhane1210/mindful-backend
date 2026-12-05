@@ -1,7 +1,8 @@
 package com.project.mindful.controllers;
 
 import com.project.mindful.dtos.UserDto;
-import com.project.mindful.models.User;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import com.project.mindful.services.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -20,13 +21,22 @@ public class UserController {
     private final UserService userService;
 
     @GetMapping("/{id}")
-    public ResponseEntity<UserDto> getUser(@PathVariable Long id) {
-        return ResponseEntity.ok(userService.getUserById(id));
+    public ResponseEntity<UserDto> getUser(@PathVariable Long id, Principal principal) {
+        return ResponseEntity.ok(requireSelf(id, principal));
     }
 
     @GetMapping("/{id}/mental-state")
-    public ResponseEntity<String> getMentalState(@PathVariable Long id) {
+    public ResponseEntity<String> getMentalState(@PathVariable Long id, Principal principal) {
+        requireSelf(id, principal);
         return ResponseEntity.ok(userService.getMentalState(id));
+    }
+
+    private UserDto requireSelf(Long id, Principal principal) {
+        UserDto caller = userService.getUserByEmail(principal.getName());
+        if (!id.equals(caller.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        return caller;
     }
 
     @GetMapping("/me")

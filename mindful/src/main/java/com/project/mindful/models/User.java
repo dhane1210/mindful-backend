@@ -78,6 +78,10 @@ public class User implements UserDetails {
         return List.of(new SimpleGrantedAuthority(this.role.name()));
     }
 
+    public String getDisplayUsername() {
+        return username;
+    }
+
     @Override
     public String getUsername() {
         return email;

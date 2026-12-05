@@ -12,7 +12,7 @@ public interface DoctorService {
     DoctorProfileDto updateCommunityCreation(User doctor);
     DoctorProfileDto updatePostCreation(User doctor);
     DoctorProfileDto updatePatientInteraction(User doctor);
-    DoctorProfileDto recalculateRank(Long doctorId);
+    DoctorProfileDto recalculateRank(Long doctorId, Long callerId, boolean administrator);
     List<DoctorProfileDto> getLeaderboard(int limit);
     List<DoctorProfileDto> getAvailableDoctors();
 }

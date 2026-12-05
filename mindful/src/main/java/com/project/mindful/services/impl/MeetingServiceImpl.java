@@ -1,7 +1,7 @@
 package com.project.mindful.services.impl;
 
 import com.project.mindful.dtos.MeetingDto;
-import com.project.mindful.dtos.UserDto;
+import com.project.mindful.dtos.RosterUserDto;
 import com.project.mindful.enums.RsvpStatus;
 import com.project.mindful.models.*;
 import com.project.mindful.repositories.CommunityRepository;
@@ -10,6 +10,8 @@ import com.project.mindful.repositories.MeetingRepository;
 import com.project.mindful.repositories.UserRepository;
 import com.project.mindful.services.MeetingService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 
@@ -104,10 +106,17 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     @Override
-    public List<UserDto> getMeetingAttendees(Long meetingId) {
+    public List<RosterUserDto> getMeetingAttendees(Long meetingId, Long callerId) {
+        Meeting meeting = meetingRepository.findById(meetingId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        if (!meeting.getHost().getId().equals(callerId)
+                && attendeeRepository.findByMeetingIdAndUserId(meetingId, callerId)
+                        .filter(attendee -> attendee.getLeftAt() == null).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
         return attendeeRepository.findByMeetingId(meetingId).stream()
                 .filter(attendee -> attendee.getLeftAt() == null)
-                .map(attendee -> modelMapper.map(attendee.getUser(), UserDto.class))
+                .map(attendee -> RosterUserDto.from(attendee.getUser()))
                 .collect(Collectors.toList());
     }
 
@@ -118,7 +127,7 @@ public class MeetingServiceImpl implements MeetingService {
 
     private MeetingDto convertToDto(Meeting meeting) {
         MeetingDto dto = modelMapper.map(meeting, MeetingDto.class);
-        dto.setHostName(meeting.getHost().getUsername());
+        dto.setHostName(meeting.getHost().getDisplayUsername());
         dto.setAttendeeCount(getAttendeeCount(meeting.getId()));
         return dto;
     }

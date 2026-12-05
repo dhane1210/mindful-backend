@@ -8,7 +8,11 @@ import com.project.mindful.repositories.DoctorProfileRepository;
 import com.project.mindful.services.DoctorService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.modelmapper.ModelMapper;
+import com.project.mindful.dtos.RosterUserDto;
+import com.project.mindful.enums.Role;
+import com.project.mindful.enums.UserStatus;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -22,7 +26,6 @@ public class DoctorServiceImpl implements DoctorService {
 
     private final DoctorProfileRepository profileRepository;
     private final DoctorBadgeHistoryRepository badgeHistoryRepository;
-    private final ModelMapper modelMapper;
 
     // Points configuration
     private static final int COMMUNITY_CREATION_POINTS = 50;
@@ -42,14 +45,16 @@ public class DoctorServiceImpl implements DoctorService {
     @Override
     public DoctorProfileDto getDoctorProfile(Long doctorId) {
         return profileRepository.findById(doctorId)
-                .map(p -> modelMapper.map(p, DoctorProfileDto.class))
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+                .filter(profile -> profile.getUser().getStatus() == UserStatus.ACTIVE
+                        && profile.getUser().getRole() == Role.DOCTOR)
+                .map(this::toDto)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Doctor not found"));
     }
 
     @Override
     public void awardBadge(Long doctorId, String badgeTier) {
         DoctorProfile profile = profileRepository.findById(doctorId)
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Doctor not found"));
 
         // Fix: Handle case sensitivity properly
         String normalizedTier = badgeTier.toUpperCase().trim();
@@ -70,8 +75,8 @@ public class DoctorServiceImpl implements DoctorService {
 
     @Override
     public List<DoctorProfileDto> getTopDoctors() {
-        return profileRepository.findTop5ByOrderByXpPointsDesc().stream()
-                .map(p -> modelMapper.map(p, DoctorProfileDto.class))
+        return profileRepository.findTop5ByUserStatusAndUserRoleOrderByXpPointsDesc(UserStatus.ACTIVE, Role.DOCTOR).stream()
+                .map(this::toDto)
                 .toList();
     }
 
@@ -124,8 +129,11 @@ public class DoctorServiceImpl implements DoctorService {
 
     @Override
     @Transactional
-    public DoctorProfileDto recalculateRank(Long doctorId) {
+    public DoctorProfileDto recalculateRank(Long doctorId, Long callerId, boolean administrator) {
         DoctorProfile profile = getDoctorProfileEntity(doctorId);
+        if (!administrator && !profile.getUser().getId().equals(callerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
         return updateRankAndSave(profile);
     }
 
@@ -134,13 +142,29 @@ public class DoctorServiceImpl implements DoctorService {
         Pageable pageable = PageRequest.of(0, limit);
         List<DoctorProfile> topDoctors = profileRepository.findTopByOrderByTotalPointsDesc(pageable);
         return topDoctors.stream()
-                .map(p -> modelMapper.map(p, DoctorProfileDto.class))
+                .map(this::toDto)
                 .toList();
     }
 
     private DoctorProfile getDoctorProfileEntity(Long doctorId) {
         return profileRepository.findById(doctorId)
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Doctor not found"));
+    }
+
+    private DoctorProfileDto toDto(DoctorProfile profile) {
+        return DoctorProfileDto.builder()
+                .id(profile.getId())
+                .licenseNo(profile.getLicenseNo())
+                .specialty(profile.getSpecialty())
+                .xpPoints(profile.getXpPoints())
+                .badgeTier(profile.getBadgeTier())
+                .user(RosterUserDto.from(profile.getUser()))
+                .totalPoints(profile.getTotalPoints())
+                .communitiesCreated(profile.getCommunitiesCreated())
+                .postsCreated(profile.getPostsCreated())
+                .patientsHelped(profile.getPatientsHelped())
+                .engagementScore(profile.getEngagementScore())
+                .build();
     }
 
     private BadgeTier calculateBadgeTier(Integer totalPoints) {
@@ -168,7 +192,7 @@ public class DoctorServiceImpl implements DoctorService {
         profile.setXpPoints(profile.getTotalPoints());
 
         DoctorProfile savedProfile = profileRepository.save(profile);
-        return modelMapper.map(savedProfile, DoctorProfileDto.class);
+        return toDto(savedProfile);
     }
 
     @Override
@@ -177,7 +201,7 @@ public class DoctorServiceImpl implements DoctorService {
         List<DoctorProfile> availableDoctors = profileRepository.findDoctorsWithAvailability();
 
         return availableDoctors.stream()
-                .map(profile -> modelMapper.map(profile, DoctorProfileDto.class))
+                .map(this::toDto)
                 .collect(Collectors.toList());
     }
 }
