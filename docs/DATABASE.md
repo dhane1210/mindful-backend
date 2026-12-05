@@ -16,3 +16,7 @@ This source-derived ownership map covers 18 JPA tables. Verify the physical name
 Capture normalized DDL, indexes, constraints, defaults, and referential actions from the committed backend against disposable MySQL. Check appointment-slot uniqueness, reaction uniqueness, membership keys, and the generated meeting-attendee ID. Record the MySQL version and collation. V1 creates the reviewed schema on an empty database using one Flyway history. Use Hibernate validation after adoption and compare physical metadata in tests.
 
 Use synthetic, opt-in and repeatable demo data outside V1. Keep test fixtures isolated. Preserve foreign keys during scalar-ID mapping. Introduce database improvements only through separately approved migrations. See [Architecture](ARCHITECTURE.md).
+
+### NLP prediction provenance debt
+
+Task 2.3 stores a versioned authentication code and label together in the existing prediction column. During Flyway planning, review a dedicated provenance representation, how to verify existing signatures before any migration, and key continuity across rollout and JWT rotation. Historical rows with unverified provenance must stay inaccessible through any migration.

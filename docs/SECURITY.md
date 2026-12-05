@@ -70,3 +70,11 @@ Historical NLP records cannot be migrated or exposed without independently verif
 The committed baseline passed 43 tests on Java 17.0.21.1 and disposable MySQL 8.0.44. The updated full suite passed 50 tests with zero failures, errors, or skips on a separate fresh schema. The seven new integration tests use the real security filter chain, synthetic records, and a loopback Flask HTTP stub. They verify denied requests leave persisted state intact, rejected source requests never reach Flask, invalid and timed-out Flask responses leave no results, membership removal revokes chat access, and application output excludes the synthetic sensitive markers.
 
 The normalized schema-only dumps of all 18 tables matched after excluding auto-increment counters. The Maven dependency manifest was unchanged.
+
+## Task 2.4 frontend and deployment contract
+
+Booking, patient history, and private doctor scheduling require bearer authentication. Submit the doctor, hospital, and slot IDs. Supply the slot start as the scheduled time or omit it. The caller becomes the patient. Only the assigned active doctor can change status. Completion and no-show require the slot to end (legacy appointments without a slot use the scheduled time). Cancellation retains appointment history and releases reusable slots. Booking conflicts return 409. Transient scheduling lock failures return a generic 503 with Retry-After.
+
+Post image writes require community access, and replacements require the post author. JPEG and PNG are decoded, bounded, and re-encoded. Configure the storage root with `mindful.upload.root`, the exact approved legacy public filenames with `mindful.upload.public-names`, and the limits with `mindful.upload.input-bytes`, `request-bytes`, `output-bytes`, `max-dimension`, and `max-pixels` under that same prefix. Unapproved legacy files require a verifiable live post association and community access.
+
+React should fetch private images with the Authorization bearer header, check the HTTP status, and use an object URL created from the returned blob as the image source. Revoke the object URL on replacement or unmount. Keep JWTs out of URLs. Approved public URLs can still be used directly in an image element.

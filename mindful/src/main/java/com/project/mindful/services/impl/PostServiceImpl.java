@@ -26,9 +26,12 @@ public class PostServiceImpl implements PostService {
     private final CommunityRepository communityRepository;
     private final UserRepository userRepository;
     private final ModelMapper modelMapper;
+    private final com.project.mindful.services.CommunityAccess communityAccess;
+    private final org.springframework.transaction.PlatformTransactionManager transactions;
     private final StorageService storageService; // Added for file storage
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public PostDto createPost(PostDto dto, MultipartFile image) {
         Post post = modelMapper.map(dto, Post.class);
         post.setId(null);
@@ -39,13 +42,15 @@ public class PostServiceImpl implements PostService {
         com.project.mindful.models.User author = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
         post.setAuthor(author);
+        post.setImageUrl(null);
+        requireCommunityAccess(post, author.getId());
 
         if (image != null && !image.isEmpty()) {
-            String imageUrl = storageService.store(image);
+            String imageUrl = stageImage(image, post.getImageUrl());
             post.setImageUrl(imageUrl);
         }
 
-        Post savedPost = postRepository.save(post);
+        Post savedPost = postRepository.saveAndFlush(post);
 
 
         PostDto responseDto = modelMapper.map(savedPost, PostDto.class);
@@ -98,8 +103,9 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public PostDto updatePost(Long id, PostDto dto, MultipartFile image) {
-        Post post = postRepository.findById(id)
+        Post post = postRepository.findForImageUpdate(id)
                 .orElseThrow(() -> new RuntimeException("Post not found"));
 
         // Check if current user is the author
@@ -107,19 +113,20 @@ public class PostServiceImpl implements PostService {
         Long currentUserId = userRepository.findByEmail(userDetails.getUsername())
                 .orElseThrow(() -> new RuntimeException("User not found")).getId();
         if (!post.getAuthor().getId().equals(currentUserId)) {
-            throw new RuntimeException("You can only update your own posts");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
         }
 
+        requireCommunityAccess(post, currentUserId);
         if (dto.getTitle() != null) post.setTitle(dto.getTitle());
         if (dto.getBody() != null) post.setBody(dto.getBody());
         if (dto.isAnonymous() != post.isAnonymous()) post.setAnonymous(dto.isAnonymous());
 
         if (image != null && !image.isEmpty()) {
-            String imageUrl = storageService.store(image);
+            String imageUrl = stageImage(image, post.getImageUrl());
             post.setImageUrl(imageUrl);
         }
 
-        Post updatedPost = postRepository.save(post);
+        Post updatedPost = postRepository.saveAndFlush(post);
         PostDto responseDto = modelMapper.map(updatedPost, PostDto.class);
 
         if (updatedPost.isAnonymous()) {
@@ -145,5 +152,40 @@ public class PostServiceImpl implements PostService {
         }
 
         postRepository.deleteById(id);
+    }
+    private void requireCommunityAccess(Post post, Long userId) {
+        if (!communityAccess.permits(post.getCommunity().getId(), userId)) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        }
+    }
+
+    private String stageImage(MultipartFile image, String previous) {
+        String staged = storageService.store(image);
+        org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                new org.springframework.transaction.support.TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status == STATUS_ROLLED_BACK) {
+                            storageService.removeManaged(staged);
+                        }
+                    }
+
+                    @Override
+                    public void afterCommit() {
+                        if (storageService.isManaged(previous)) {
+                            var read = new org.springframework.transaction.support.TransactionTemplate(transactions);
+                            read.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+                            try {
+                                if (Boolean.FALSE.equals(read.execute(ignored -> postRepository.existsByImageUrl(previous)))) {
+                                    storageService.removeManaged(previous);
+                                }
+                            } catch (RuntimeException ex) {
+                                org.slf4j.LoggerFactory.getLogger(PostServiceImpl.class)
+                                        .warn("Could not verify whether the previous image is still referenced");
+                            }
+                        }
+                    }
+                });
+        return staged;
     }
 }

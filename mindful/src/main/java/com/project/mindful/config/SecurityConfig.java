@@ -65,7 +65,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/reactions/**").permitAll()
                         .requestMatchers("/api/comments/**").permitAll()
                         .requestMatchers("/uploads/**").permitAll()
-                        .requestMatchers("/api/appointments/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/appointments/availability",
+                                "/api/appointments/doctor/*/hospitals").permitAll()
+                        .requestMatchers("/api/appointments/**").authenticated()
                         .requestMatchers("/api/auth/register").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/communities/mine", "/api/communities/joined",
@@ -74,6 +76,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/communities/**").authenticated()
                         .requestMatchers("/api/communities/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/posts").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/posts/*").authenticated()
                         .requestMatchers("/api/posts/**").permitAll()
                         .requestMatchers("/api/chat/**", "/api/nlp/**").authenticated()
                         .requestMatchers("/admin/**").hasRole("ADMIN")

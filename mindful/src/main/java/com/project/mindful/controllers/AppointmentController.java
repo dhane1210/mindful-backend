@@ -36,16 +36,15 @@ public class AppointmentController {
         User user = userRepo.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        request.setPatientId(user.getId());
 
-        return ResponseEntity.ok(appointmentService.createAppointment(request));
+
+        return ResponseEntity.ok(appointmentService.createAppointment(request, user.getId()));
     }
 
     @GetMapping("/doctor/my-appointments")
     public ResponseEntity<List<AppointmentDto>> getMyDoctorAppointments(Principal principal) {
         String email = principal.getName();
-        User doctor = userRepo.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+        User doctor = doctor(email);
 
         return ResponseEntity.ok(appointmentService.getAppointmentsForDoctor(doctor.getId()));
     }
@@ -58,22 +57,15 @@ public class AppointmentController {
             Principal principal) {
 
         String email = principal.getName();
-        User doctor = userRepo.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+        User doctor = doctor(email);
 
-        AppointmentDto appointment = appointmentService.updateAppointmentStatus(appointmentId, request);
-        if (!appointment.getDoctorId().equals(doctor.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        return ResponseEntity.ok(appointment);
+        return ResponseEntity.ok(appointmentService.updateAppointmentStatus(appointmentId, request, doctor.getId()));
     }
 
     @GetMapping("/doctor/availability")
     public ResponseEntity<List<AvailabilitySlotDto>> getMyAvailability(Principal principal) {
         String email = principal.getName();
-        User doctor = userRepo.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+        User doctor = doctor(email);
 
         return ResponseEntity.ok(appointmentService.getDoctorAvailability(doctor.getId()));
     }
@@ -84,8 +76,7 @@ public class AppointmentController {
             Principal principal) {
 
         String email = principal.getName();
-        User doctor = userRepo.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+        User doctor = doctor(email);
 
         return ResponseEntity.ok(appointmentService.createAvailabilitySlot(doctor, request));
     }
@@ -96,8 +87,7 @@ public class AppointmentController {
             Principal principal) {
 
         String email = principal.getName();
-        User doctor = userRepo.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+        User doctor = doctor(email);
 
         appointmentService.deleteAvailabilitySlot(slotId, doctor);
         return ResponseEntity.ok().build();
@@ -106,8 +96,7 @@ public class AppointmentController {
     @GetMapping("/doctor/hospitals")
     public ResponseEntity<List<HospitalDto>> getMyHospitals(Principal principal) {
         String email = principal.getName();
-        User doctor = userRepo.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+        User doctor = doctor(email);
 
         return ResponseEntity.ok(appointmentService.getDoctorHospitals(doctor.getId()));
     }
@@ -118,8 +107,7 @@ public class AppointmentController {
             Principal principal) {
 
         String email = principal.getName();
-        User doctor = userRepo.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+        User doctor = doctor(email);
 
         boolean added = appointmentService.addHospitalToDoctor(doctor, hospitalId);
         return added ? ResponseEntity.ok().build() : ResponseEntity.status(HttpStatus.CONFLICT).build();
@@ -131,8 +119,7 @@ public class AppointmentController {
             Principal principal) {
 
         String email = principal.getName();
-        User doctor = userRepo.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+        User doctor = doctor(email);
 
         boolean removed = appointmentService.removeHospitalFromDoctor(doctor, hospitalId);
         return removed ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
@@ -142,8 +129,7 @@ public class AppointmentController {
     @GetMapping("/doctor/stats")
     public ResponseEntity<AppointmentStatsDto> getMyStats(Principal principal) {
         String email = principal.getName();
-        User doctor = userRepo.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+        User doctor = doctor(email);
 
         return ResponseEntity.ok(appointmentService.getDoctorAppointmentStats(doctor.getId()));
     }
@@ -161,5 +147,11 @@ public class AppointmentController {
         return ResponseEntity.ok(appointmentService.getDoctorAvailabilityForHospital(doctorId, hospitalId));
     }
 
+    private User doctor(String email) {
+        return userRepo.findByEmail(email)
+                .filter(user -> user.getRole() == com.project.mindful.enums.Role.DOCTOR
+                        && user.getStatus() == com.project.mindful.enums.UserStatus.ACTIVE)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN));
+    }
 }
 
