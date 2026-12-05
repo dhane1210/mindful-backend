@@ -1,14 +1,12 @@
 package com.project.mindful.services;
 
-
 import com.project.mindful.dtos.ChatMessageDto;
-import com.project.mindful.models.ChatMessage;
-
+import com.project.mindful.models.User;
 import java.util.List;
 
 public interface ChatService {
-    ChatMessage saveMessage(ChatMessageDto chatMessageDto);
-    List<ChatMessageDto> getMessagesByRoomId(String roomId);
-    List<ChatMessageDto> getMessagesByCommunityId(Long communityId);
-    List<ChatMessageDto> getMessagesByUserId(Long userId);
+    ChatMessageDto saveMessage(ChatMessageDto request, User sender);
+    List<ChatMessageDto> getMessagesByRoomId(String roomId, long callerId);
+    List<ChatMessageDto> getMessagesByCommunityId(long communityId, long callerId);
+    List<ChatMessageDto> getMessagesByUserId(long userId, long callerId);
 }

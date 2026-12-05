@@ -1,17 +1,15 @@
 package com.project.mindful.services;
 
-
+import com.project.mindful.dtos.AnalyzeRequest;
 import com.project.mindful.dtos.NlpResultDto;
-import com.project.mindful.models.NlpResult;
-
+import com.project.mindful.models.User;
 
 import java.util.List;
 
 public interface NlpService {
-    NlpResultDto analyzeText(String text, Long sourceId, NlpResult.ContentType contentType,
-                             Long userId, Long communityId);
-    List<NlpResultDto> getResultsByUser(Long userId);
-    List<NlpResultDto> getResultsByCommunity(Long communityId);
-    List<NlpResultDto> getResultsByPrediction(String prediction);
-    NlpResultDto getResultById(Long id);
+    NlpResultDto analyzeText(AnalyzeRequest request, User caller);
+    List<NlpResultDto> getResultsByUser(long userId, long callerId);
+    List<NlpResultDto> getResultsByCommunity(long communityId, long callerId);
+    List<NlpResultDto> getResultsByPrediction(String prediction, long callerId);
+    NlpResultDto getResultById(long id, long callerId);
 }

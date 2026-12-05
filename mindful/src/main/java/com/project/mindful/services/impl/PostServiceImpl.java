@@ -31,10 +31,12 @@ public class PostServiceImpl implements PostService {
     @Override
     public PostDto createPost(PostDto dto, MultipartFile image) {
         Post post = modelMapper.map(dto, Post.class);
+        post.setId(null);
         post.setCommunity(communityRepository.findById(dto.getCommunityId())
                 .orElseThrow(() -> new RuntimeException("Community not found")));
 
-        com.project.mindful.models.User author = userRepository.findById(dto.getAuthorId())
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        com.project.mindful.models.User author = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
         post.setAuthor(author);
 

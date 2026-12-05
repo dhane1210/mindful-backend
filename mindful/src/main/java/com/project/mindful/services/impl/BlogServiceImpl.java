@@ -26,6 +26,7 @@ public class BlogServiceImpl implements BlogService {
     @Override
     public BlogDto createBlog(BlogDto dto) {
         Blog blog = modelMapper.map(dto, Blog.class);
+        blog.setId(null);
 
         User author = userRepository.findById(dto.getAuthorId())
                 .orElseThrow(() -> new RuntimeException("User not found"));

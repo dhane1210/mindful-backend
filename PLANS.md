@@ -9,7 +9,7 @@ The approved plan is implemented one task at a time. Get explicit approval befor
 | 2 | Security assessment and critical remediation | Static review can start after 0 with approval. Runtime checks use 1. | Findings have evidence and severity. Confirmed critical issues are fixed and covered by regression checks. |
 | 2.1 | Accounts and authentication | 1 | Close administrator provisioning, registration, and signing-key exposures. Verified with 39 passing tests on Java 17 and disposable MySQL 8.0.44. See [Task 2.1 verification](docs/SECURITY.md#task-21-verification). |
 | 2.2 | Route and data authorization | 2.1 | Verified with 43 passing tests on Java 17 and disposable MySQL 8.0.44, up from the 39-test baseline. See [Task 2.2 frontend contract](docs/SECURITY.md#task-22-frontend-contract). |
-| 2.3 | NLP and chat security | 2.2 | Verify explicit authorization for private analyses and enforce chat identity and visibility. |
+| 2.3 | NLP and chat security | 2.2 | Verified with 50 passing tests on Java 17 and disposable MySQL 8.0.44, up from the 43-test baseline. See [Task 2.3 frontend contract](docs/SECURITY.md#task-23-frontend-contract). |
 | 2.4 | Appointment and upload security | 2.3 | Verify transactional booking, concurrent access, and safe public and private attachment handling. |
 | 2.5 | Full security regression verification | 2.4 | Run integration tests on Java 17 and disposable MySQL and record results and unresolved findings. |
 | 3 | ERD verification, Flyway V1, demo seed, and app image | 1 | Fresh MySQL boots with 18 application tables. The normalized schema matches the baseline. Synthetic seeding is repeatable. IntelliJ and Compose workflows start. |
