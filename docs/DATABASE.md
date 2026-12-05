@@ -17,7 +17,9 @@ Flyway V1 reproduces the 18 application tables from the reviewed physical schema
 
 The normalized comparison preserves column definitions, keys, index and constraint names, referential actions, engine, and collation. It omits the current auto-increment counter and Flyway's history table. See [Development](DEVELOPMENT.md) for capture commands and existing database adoption.
 
-Use synthetic, opt-in and repeatable demo data outside V1. Keep test fixtures isolated. Preserve foreign keys during scalar-ID mapping. Introduce database improvements only through separately approved migrations. See [Architecture](ARCHITECTURE.md).
+The [synthetic demo environment](DEVELOPMENT.md#synthetic-demo-environment) inserts its fixtures after V1 and the existing startup loaders. It uses the existing tables and runs the fixture writes in one transaction under a MySQL advisory lock. Reserved demo identities identify an installed dataset. Restarts preserve existing records and password hashes. A partial identity collision aborts initialization and requires review or a disposable database reset. Demo startup creates zero NLP results.
+
+Keep test fixtures isolated. Preserve foreign keys during scalar-ID mapping. Introduce database improvements only through separately approved migrations. See [Architecture](ARCHITECTURE.md).
 
 ### NLP prediction provenance debt
 
