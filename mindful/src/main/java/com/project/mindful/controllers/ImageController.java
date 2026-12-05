@@ -45,6 +45,11 @@ public class ImageController {
         return read(name, true, principal);
     }
 
+    @ExceptionHandler(ResponseStatusException.class)
+    ResponseEntity<Void> imageReadError(ResponseStatusException exception) {
+        return ResponseEntity.status(exception.getStatusCode()).build();
+    }
+
     private ResponseEntity<byte[]> read(String name, boolean managed, Principal principal) {
         boolean publicImage = !managed && publicNames.contains(name);
         if (!publicImage) {

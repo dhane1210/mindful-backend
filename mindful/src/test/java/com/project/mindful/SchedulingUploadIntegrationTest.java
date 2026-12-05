@@ -21,7 +21,13 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -230,6 +236,53 @@ class SchedulingUploadIntegrationTest {
                 java.net.http.HttpResponse.BodyHandlers.discarding());
         assertEquals(413, response.statusCode());
         assertEquals(before, posts.count());
+    }
+
+    @Test
+    void servletPreservesPrivateImageErrorStatuses() throws Exception {
+        User owner = user(Role.USER);
+        User outsider = user(Role.USER);
+        Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
+                .createdBy(owner).build());
+        String name = UUID.randomUUID() + ".png";
+        String url = "/uploads/community/" + name;
+        Post imagePost = posts.save(Post.builder().community(community).author(owner)
+                .title("Synthetic image").body("Synthetic").imageUrl(url).build());
+        Path image = storage.resolve("community").resolve(name);
+        Path original = storage.resolve("community").resolve(name + ".original");
+        byte[] bytes = png(3);
+        Files.write(image, bytes);
+        try {
+            var client = HttpClient.newHttpClient();
+            assertEquals(401, readOverHttp(client, url, null).statusCode());
+            assertEquals(401, readOverHttp(client, url, "invalid").statusCode());
+            assertEquals(403, readOverHttp(client, url, jwt.generateToken(outsider)).statusCode());
+            String ownerToken = jwt.generateToken(owner);
+            var allowed = readOverHttp(client, url, ownerToken);
+            assertEquals(200, allowed.statusCode());
+            var decoded = ImageIO.read(new ByteArrayInputStream(allowed.body()));
+            assertEquals(3, decoded.getWidth());
+            assertEquals(3, decoded.getHeight());
+            assertEquals(0xff000000, decoded.getRGB(0, 0));
+
+            Files.move(image, original);
+            Files.createSymbolicLink(image, original);
+            assertEquals(404, readOverHttp(client, url, ownerToken).statusCode());
+            assertEquals(401, readOverHttp(client, "/error", null).statusCode());
+        } finally {
+            Files.deleteIfExists(image);
+            Files.deleteIfExists(original);
+            posts.delete(imagePost);
+        }
+    }
+
+    private HttpResponse<byte[]> readOverHttp(HttpClient client, String path, String token)
+            throws IOException, InterruptedException {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path));
+        if (token != null) {
+            request.header("Authorization", "Bearer " + token);
+        }
+        return client.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
     }
 
     @Test
