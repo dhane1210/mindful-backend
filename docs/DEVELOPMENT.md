@@ -10,9 +10,44 @@ Set `JAVA_HOME` to a JDK 17 installation and put its `bin` directory first on `P
 
 Create a private root `.env` with `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_ROOT_PASSWORD`. Set `MYSQL_PORT` if port 3306 is occupied. Git ignores `.env` and `.env.*` files. From the repository root, run `docker compose up -d --wait`. MySQL binds to loopback and initializes `mindfuldb`.
 
-For Maven or IntelliJ, set `SPRING_DATASOURCE_URL` to `jdbc:mysql://127.0.0.1:<port>/mindfuldb?useSSL=false&serverTimezone=UTC`. Set `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` to the local MySQL application user's credentials and set `JWT_SECRET` to a locally generated value such as the output of `openssl rand -hex 32`. Compose reads the root `.env` for interpolation. Supply the Spring settings separately to the JVM process. Use `mindful/` as the IntelliJ run configuration's working directory. Configure the NLP URL separately as needed.
+For Maven or IntelliJ, set `SPRING_DATASOURCE_URL` to `jdbc:mysql://127.0.0.1:<port>/mindfuldb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC`. Use these JDBC options for the local Compose database. Set `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` to the local MySQL application user's credentials and set `JWT_SECRET` to a locally generated value such as the output of `openssl rand -hex 32`. Compose reads the root `.env` for interpolation. Supply the Spring settings separately to the JVM process. Use `mindful/` as the IntelliJ run configuration's working directory. Configure the NLP URL separately as needed.
 
-An optional Compose profile runs the Java 17 app image, connects by database service name, waits for MySQL health, and uses separate database and upload volumes. Pin the same MySQL image for development and integration tests. Add a separate local Prometheus and Grafana profile after module stabilization. Consider Redis only after measuring a suitable public read workload.
+### Optional backend container
+
+Add `JWT_SECRET` to the private root `.env` when running the backend container. Use a stable 32-byte hexadecimal key generated with `openssl rand -hex 32`. The MySQL-only workflow needs no JWT setting. Keep environment files private and avoid sharing expanded `docker compose config` output or container environment dumps.
+
+Run these commands from the repository root:
+
+```bash
+docker compose --profile backend build --pull backend
+docker compose --profile backend up -d --wait
+docker compose --profile backend ps
+curl -fsS http://127.0.0.1:8080/api/hospitals
+docker compose --profile backend logs --tail=100 backend mysql
+docker compose --profile backend down
+```
+
+Use `BACKEND_PORT` to change the loopback port if IntelliJ or another service already uses 8080. The backend connects to `mysql:3306` inside Compose regardless of `MYSQL_PORT`. The MySQL health check verifies application-account access and the backend health check exercises the database-backed hospital endpoint. Flyway retries its initial connection during a simultaneous restart. Spring handles SIGTERM with graceful shutdown.
+
+Normal shutdown and container recreation preserve the `mysql-data` and `upload-data` volumes. The latter is mounted at `/app/uploads` and writable by UID and GID 10001. Repository images and host JVM uploads stay outside the image and container volume. If startup reports a storage error, check the volume owner and search permissions on each directory. Restore the correct ownership on an existing volume before restarting. Keep the secure directory and symlink checks enabled. If MySQL remains unhealthy after a password change, verify the original credentials against the existing volume. The MySQL image only provisions credentials when initializing an empty data directory.
+
+Flask runs separately. Set `NLP_SERVICE_URL` to a URL reachable from the container and `NLP_SERVICE_ALLOWED_PREDICTIONS` to the model labels. Compose maps `host.docker.internal` to Docker's host gateway. On Linux, start the stack and resolve the address with `docker compose --profile backend exec backend getent hosts host.docker.internal`. For Flask on the same host, bind it to that Docker-facing host address and set `NLP_SERVICE_URL=http://host.docker.internal:5001/predict`. Restrict ingress to the intended Docker subnet using the host firewall and keep Flask off public interfaces. Recreate the backend after changing its environment. A host Flask listener bound only to `127.0.0.1` remains suitable for IntelliJ. The backend can start with Flask offline.
+
+Use the separate [synthetic demo workflow](#synthetic-demo-environment) to seed fixtures through the host JVM. The backend profile uses the ordinary database and does not enable demo seeding.
+
+### Task 3.3 verification results
+
+Java 17, Maven Wrapper 3.9.10, and disposable MySQL 8.0.44 passed `bash ./mvnw -o -B clean package` with 56 tests and zero failures, errors, or skips. Maven produced an executable JAR and the resolved application dependency tree matched Task 3.2. The ordinary MySQL-only Compose project reached healthy status without a JWT setting and served the host JVM used for the regression suite.
+
+The container initialized an empty database through Flyway and passed Hibernate validation. The normalized physical DDL matched all 18 application tables and the sole successful V1 history entry retained checksum `1586210760`. The Docker rebuild reused its Maven download cache after a Java source change. Synthetic private environment files placed in the build directory and application resources directory were excluded from the JAR.
+
+The backend ran as UID and GID 10001 with no effective capabilities and no-new-privileges enabled. Real HTTP checks covered sign-in, bearer authentication, private image upload, replacement, cleanup, and symlink rejection.
+
+The original live image checks returned HTTP 401 for outsiders and symlinked files because Tomcat redispatched the controller's 403 and 404 to `/error`, where Spring Security rejected the internal dispatch. MockMvc observed the original statuses without that redispatch. The image controller now returns these statuses directly with empty bodies. A real HTTP regression test checks bearer authentication, outsider rejection, symlink rejection, an authorized read, and a direct unauthenticated request to `/error`. All 57 tests passed after the correction, and a Compose smoke check confirmed the live statuses.
+
+Restarting the stack and recreating both containers preserved the account, post, uploaded image bytes, physical schema, and Flyway history. The backend started with Flask offline. A synthetic Flask stub bound to the Linux Docker host gateway answered an analysis request that was still in flight when Compose sent SIGTERM. The request completed and Spring closed its database pool. Image configuration, layer history, and service logs contained none of the generated verification credentials.
+
+The host JVM seeded the isolated demo database and served a demo login across restart. The container rejected a non-loopback JDBC URL even with the correct demo catalog and account, before Flyway ran.
 
 ## Git
 

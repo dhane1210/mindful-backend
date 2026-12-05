@@ -16,5 +16,43 @@ services:
       timeout: 5s
       retries: 24
 
+  backend:
+    profiles: [backend]
+    build:
+      context: ./mindful
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/mindfuldb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+      SPRING_FLYWAY_CONNECT_RETRIES: "5"
+      JWT_SECRET: ${JWT_SECRET:-}
+      NLP_SERVICE_URL: ${NLP_SERVICE_URL:-http://localhost:5001/predict}
+      NLP_SERVICE_ALLOWED_PREDICTIONS: ${NLP_SERVICE_ALLOWED_PREDICTIONS:-}
+      NLP_SERVICE_CONNECT_TIMEOUT_MS: ${NLP_SERVICE_CONNECT_TIMEOUT_MS:-2000}
+      NLP_SERVICE_READ_TIMEOUT_MS: ${NLP_SERVICE_READ_TIMEOUT_MS:-10000}
+      NLP_SERVICE_MAX_INPUT_CHARACTERS: ${NLP_SERVICE_MAX_INPUT_CHARACTERS:-5000}
+      NLP_SERVICE_MAX_RESPONSE_BYTES: ${NLP_SERVICE_MAX_RESPONSE_BYTES:-16384}
+      # Unset values are omitted so Spring can fall back to the JWT key.
+      NLP_RESULT_KEY:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - upload-data:/app/uploads
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 40s
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "--max-time", "3", "http://127.0.0.1:8080/api/hospitals"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
 volumes:
   mysql-data:
+  upload-data:
