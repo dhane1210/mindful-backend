@@ -1,22 +1,28 @@
 # Database Design
 
-This source-derived ownership map covers 18 JPA tables. Verify the physical names, constraints, and delete rules against disposable MySQL before authoring Flyway V1.
+The Task 2.5 MySQL 8.0.44 schema contains 18 InnoDB application tables with `utf8mb4_0900_ai_ci` collation. The table below describes their planned module owners and physical relationships. Foreign keys use MySQL’s default restrictive update and delete actions.
 
 | Owner | Tables and relationships |
 | --- | --- |
 | Accounts | `users`, `doctor_profiles`, `doctor_badge_history`. Profiles share the user primary key. Badge history references profiles. |
-| Scheduling | `hospitals`, `doctor_hospitals`, `availability_slots`, `appointments`. Affiliations and slots reference doctors and hospitals. Appointments reference patient, doctor, hospital, and optional slot. |
-| Community | `communities`, `community_members`, `posts`, `blog`, `comments`, `reactions`, `chat_messages`, `meetings`, `meeting_attendees`. Membership joins users and communities with a composite key. Content connects authors and communities. Comments reference posts and optional parent comments. Reactions reference users and posts or comments. Meetings connect communities and hosts. Attendees reference meetings and users. Chat stores scalar IDs. |
-| Assessments | `quiz_results` references users. Verify the implicit join column. |
-| Analysis | `nlp_results` optionally references users and communities. Source ID and type describe the analyzed content. |
+| Scheduling | `hospitals`, `doctor_hospitals`, `availability_slots`, `appointments`. Affiliations and slots reference `users` for doctors and `hospitals` for hospitals. Appointments reference `users` for both patient and doctor, `hospitals`, and a nullable unique `availability_slot_id`. |
+| Community | `communities`, `community_members`, `posts`, `blog`, `comments`, `reactions`, `chat_messages`, `meetings`, `meeting_attendees`. Communities optionally reference their creator in `users`. Membership joins communities and users with a composite key. Posts require an author and community, while blog entries allow either reference to be null. Comments require a post and author and optionally reference a parent comment. Reactions require a user and have nullable post and comment references. Meetings require a community and a host in `users`. Attendees have a generated primary key and reference meetings and users. Reactions have separate unique keys on `(post_id, user_id)` and `(comment_id, user_id)`. Chat stores scalar user and community IDs without foreign keys. |
+| Assessments | `quiz_results.user_id` is a nullable foreign key to `users.id`. |
+| Analysis | `nlp_results` optionally references users and communities. Source ID and type describe the analyzed content without a source foreign key. |
 | Doctor portal | No tables. |
 
 ## Flyway baseline
 
-Capture normalized DDL, indexes, constraints, defaults, and referential actions from the committed backend against disposable MySQL. Check appointment-slot uniqueness, reaction uniqueness, membership keys, and the generated meeting-attendee ID. Record the MySQL version and collation. V1 creates the reviewed schema on an empty database using one Flyway history. Use Hibernate validation after adoption and compare physical metadata in tests.
+Flyway V1 reproduces the 18 application tables from the reviewed physical schema. Spring Boot applies it before Hibernate validates the JPA mappings. Flyway records migration metadata in `flyway_schema_history`. The application explicitly enables validation on migrate and disables automatic baselining and Flyway clean. Treat V1 as immutable after review. Use a new versioned migration for each approved schema change.
+
+The normalized comparison preserves column definitions, keys, index and constraint names, referential actions, engine, and collation. It omits the current auto-increment counter and Flyway's history table. See [Development](DEVELOPMENT.md) for capture commands and existing database adoption.
 
 Use synthetic, opt-in and repeatable demo data outside V1. Keep test fixtures isolated. Preserve foreign keys during scalar-ID mapping. Introduce database improvements only through separately approved migrations. See [Architecture](ARCHITECTURE.md).
 
 ### NLP prediction provenance debt
 
-Task 2.3 stores a versioned authentication code and label together in the existing prediction column. During Flyway planning, review a dedicated provenance representation, how to verify existing signatures before any migration, and key continuity across rollout and JWT rotation. Historical rows with unverified provenance must stay inaccessible through any migration.
+Task 2.3 stores a versioned authentication code and label together in the existing prediction column. A future dedicated representation could store the label, signature, signature version, and key identifier separately. Verify existing signatures with a trusted historical key before converting any row. Install a dedicated NLP signing key with continuity for existing signatures before rotating a JWT key used as the fallback. Historical rows with unverified provenance must remain inaccessible.
+
+### Legacy cancelled appointments
+
+Current cancellation clears the slot foreign key. Imported cancelled appointments can retain a slot reference, and the unique key can block rebooking. Before adopting a database with historical data, review the count from `SELECT COUNT(*) FROM appointments WHERE status = 'CANCELLED' AND availability_slot_id IS NOT NULL`. Any data correction requires separate approval.
