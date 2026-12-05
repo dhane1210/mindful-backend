@@ -2,7 +2,7 @@
 
 ## Current checkout
 
-Open `mindful/pom.xml` in IntelliJ and use JDK 17 for the project, Maven runner, and application configuration. From `mindful/`, use `bash ./mvnw test` or `bash ./mvnw spring-boot:run`. The current full-context test and app require MySQL. The app defaults to port 8080 and uses an uploads folder relative to its working directory.
+Open `mindful/pom.xml` in IntelliJ and use JDK 17 for the project, Maven runner, and application configuration. From `mindful/`, run `bash ./mvnw test` for fast checks or `bash ./mvnw verify` for the full suite. Full verification requires Docker and starts its own MySQL 8.0.44 containers. See [Testing](TESTING.md) for commands and reports. For local application development, start MySQL separately and use `bash ./mvnw spring-boot:run`. The app defaults to port 8080 and uses an uploads folder relative to its working directory.
 
 ## Local MySQL with Compose
 
