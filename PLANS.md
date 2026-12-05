@@ -12,8 +12,9 @@ The approved plan is implemented one task at a time. Get explicit approval befor
 | 2.3 | NLP and chat security | 2.2 | Verified with 50 passing tests on Java 17 and disposable MySQL 8.0.44, up from the 43-test baseline. See [Task 2.3 frontend contract](docs/SECURITY.md#task-23-frontend-contract). |
 | 2.4 | Appointment and upload security | 2.3 | Verified with 52 passing tests on Java 17 and disposable MySQL 8.0.44. See [Task 2.4 frontend contract](docs/SECURITY.md#task-24-frontend-and-deployment-contract). |
 | 2.5 | Full security regression verification | 2.4 | Verified with 56 passing tests, unchanged 18-table schema and resolved dependencies. See [Task 2.5 verification](docs/SECURITY.md#task-25-verification) and [release blockers](docs/SECURITY.md#release-blockers-and-deferred-verification). |
-| 3 | ERD verification, Flyway V1, demo seed, and app image | 1 | Fresh MySQL boots with 18 application tables. The normalized schema matches the baseline. Synthetic seeding is repeatable. IntelliJ and Compose workflows start. |
-| 4 | Testcontainers and CI | 1 and 3 | A clean runner completes Maven verification. PRs targeting develop and main receive checks. Failed tests produce reports. |
+| 3.1 | Database verification and Flyway baseline | 2.5 | Verified on Java 17 and disposable MySQL 8.0.44 with 56 passing tests, identical 18-table business DDL, a restart with no schema changes, checksum rejection, and manual adoption. See [Flyway verification](docs/DEVELOPMENT.md#task-31-verification-results). |
+| 3.2 | Demo seed and app image | 3.1 | Synthetic seeding is repeatable. IntelliJ and Compose workflows start. |
+| 4 | Testcontainers and CI | 1 and 3.2 | A clean runner completes Maven verification. PRs targeting develop and main receive checks. Failed tests produce reports. |
 | 5 | Six-module migration | 2 and green 4 | Modulith verification runs from the first extraction. Contract checks pass apart from documented fixes. Schema diff is zero apart from separately approved migrations. |
 | 6 | Local metrics and tracing | 5 | Prometheus scrapes the backend, Grafana shows service metrics, and an NLP request produces inbound and outbound spans. |
 | 7 | Optional Redis pilot | 5 and a measured need | One cache demonstrates improvement, write freshness, and MySQL fallback. |
