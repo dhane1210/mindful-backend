@@ -26,13 +26,8 @@ The frontend calls the Spring Boot API with JWT authentication. The backend uses
 - On a JDK 17 environment, use an isolated MySQL database with synthetic fixtures. Hibernate updates the schema, and startup can seed admin and hospital records. Run `mvn -f mindful/pom.xml test` from the root. Record the commit, Java version, database setup, and test counts.
 - Record expected and actual HTTP statuses and persistence results for booking and cancellation, duplicate joins, post and chat visibility, meeting attendance, and NLP success and unavailability. Use synthetic accounts for anonymous, authenticated non-owner, record owner, doctor, and admin cases as applicable. Verify actual filter-chain behavior alongside controller slice tests.
 
-## Ranked backlog and exit criteria
+## Approved restoration direction
 
-| Rank | Decision or work | Proposed owner | Acceptance evidence |
-| --- | --- | --- | --- |
-| 1 | Confirm privacy and access rules for analyses, quiz results, appointments, chat, and files. | Product owner and backend maintainer | Approved access matrix and representative checks for each role and ownership case. |
-| 2 | Establish the Java 17 and disposable MySQL baseline. | Backend maintainer | Recorded test results and a repeatable local setup. |
-| 3 | Validate doctor approval, booking conflicts, and appointment transitions. | Product owner, doctor representative, and backend maintainer | Agreed lifecycle and smoke results for success and invalid transitions. |
-| 4 | Confirm NLP and real-time integration behavior. | Frontend and NLP maintainers | Service contracts, owners, and observed behavior for dependency outages. |
+Use a fresh MySQL database and synthetic data for the university portfolio restoration. Preserve existing behavior except documented fixes for confirmed bugs and security vulnerabilities. The approved module boundaries and source-derived relationships are in [Architecture](docs/ARCHITECTURE.md) and [Database](docs/DATABASE.md). The current execution order is in [PLANS.md](PLANS.md).
 
-This ranking is provisional. The project owner should select the next milestone after walkthroughs with user, doctor, and admin representatives. For each walkthrough, capture the user's goal, observed friction, and an acceptance example. Discovery closes when the milestone is agreed, each priority workflow has a verified result or a named blocker, and outstanding decisions have confirmed owners.
+The repository review was static. The Java 17 test baseline, physical schema comparison, and authorization findings still require verification. Frontend and Flask behavior outside this checkout remains an integration question. The interrupted package relocation is outside the approved implementation baseline.
