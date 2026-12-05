@@ -1,6 +1,8 @@
 package com.project.mindful.services.impl;
 
+import com.project.mindful.config.AccountEligibility;
 import com.project.mindful.dtos.LoginResponseDto;
+import org.springframework.transaction.annotation.Transactional;
 import com.project.mindful.dtos.UserDto;
 import com.project.mindful.dtos.UserLoginRequest;
 import com.project.mindful.dtos.UserRegisterRequest;
@@ -34,6 +36,7 @@ public class UserServiceImpl implements UserService {
     private final ModelMapper modelMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final AccountEligibility accountEligibility;
 
     @Override
     public UserDto getUserById(Long id) {
@@ -65,7 +68,12 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional
     public UserDto register(UserRegisterRequest request) {
+        Role role = request.getRole() == null ? Role.USER : request.getRole();
+        if (role == Role.ADMIN) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid registration");
+        }
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already in use");
         }
@@ -74,13 +82,14 @@ public class UserServiceImpl implements UserService {
                 .username(request.getUsername())
                 .email(request.getEmail())
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
-                .role(request.getRole())
+                .role(role)
+                .status(role == Role.DOCTOR ? UserStatus.PENDING : UserStatus.ACTIVE)
                 .build();
 
         userRepository.save(user);
 
         // Auto-create doctor profile if DOCTOR
-        if (request.getRole() == Role.DOCTOR) {
+        if (role == Role.DOCTOR) {
             DoctorProfile profile = DoctorProfile.builder()
                     .user(user)
                     .licenseNo("TBD") // default placeholder
@@ -100,7 +109,8 @@ public class UserServiceImpl implements UserService {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials"));
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+        if (request.getPassword() == null || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())
+                || !accountEligibility.allows(user)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
         }
 
@@ -128,7 +138,8 @@ public class UserServiceImpl implements UserService {
     @Override
     public UserDto updateUserStatus(Long userId, UserStatus newStatus) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
+                .filter(candidate -> candidate.getRole() == Role.DOCTOR)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Doctor not found"));
 
         user.setStatus(newStatus);
         User updatedUser = userRepository.save(user);

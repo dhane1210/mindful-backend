@@ -134,6 +134,7 @@ public class CommunityControllerTest {
 
     @Test
     void testJoinCommunity_SpecificUser_Success_Returns200() throws Exception {
+        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(user));
         // Arrange
         when(userDetailsService.loadUserByUsername("testuser@gmail.com")).thenReturn(userDetails);
         doNothing().when(communityService).joinCommunity(1L, 1L); // Fixed: Use doNothing for void method
@@ -243,10 +244,13 @@ public class CommunityControllerTest {
     @Test
     void testGetCommunityMembers_Success_Returns200() throws Exception {
         // Arrange
-        when(communityService.getCommunityMembers(anyLong())).thenReturn(Collections.singletonList(userDto));
+        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(user));
+        when(communityService.getCommunityMembers(1L, user.getId())).thenReturn(
+                java.util.List.of(com.project.mindful.dtos.RosterUserDto.from(user)));
 
         // Act & Assert
         mockMvc.perform(get("/api/communities/1/members")
+                        .with(user("testuser@gmail.com").roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
     }

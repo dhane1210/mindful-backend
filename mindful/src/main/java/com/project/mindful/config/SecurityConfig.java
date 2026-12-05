@@ -1,10 +1,9 @@
 package com.project.mindful.config;
 
-import com.project.mindful.services.impl.CustomUserDetailsService;
-import com.project.mindful.services.JwtService;
 import com.project.mindful.services.impl.UserDetailsServiceImpl;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -50,22 +49,37 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/blogs/community/**").permitAll()
-                        .requestMatchers("/api/doctors/community/**").permitAll()
-                        .requestMatchers("/api/doctors/**").permitAll()
-                        .requestMatchers("/api/hospitals/**").permitAll()
+                        .requestMatchers("/api/doctors/*/patients/*/analyses").denyAll()
+                        .requestMatchers(HttpMethod.POST, "/api/doctors/*/badge").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/doctors/*/recalculate-rank").hasAnyRole("DOCTOR", "ADMIN")
+                        .requestMatchers("/api/doctors/*/stats", "/api/doctors/*/patients").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.GET, "/api/doctors/*", "/api/doctors/profile/*",
+                                "/api/hospitals", "/api/hospitals/*").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/api/doctors/*", "/api/doctors/profile/*",
+                                "/api/hospitals", "/api/hospitals/*").permitAll()
+                        .requestMatchers("/api/hospitals", "/api/hospitals/**").hasRole("ADMIN")
                         .requestMatchers("/api/doctor-ranks/**").permitAll()
+                        .requestMatchers("/api/meetings/*/attendees", "/api/meetings/*").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/meetings", "/api/meetings/**").authenticated()
                         .requestMatchers("/api/meetings/**").permitAll()
-                        .requestMatchers("/api/reactions/**").permitAll()
-                        .requestMatchers("/api/comments/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/reactions/post/*/stats",
+                                "/api/reactions/comment/*/stats").permitAll()
+                        .requestMatchers("/api/reactions/**", "/api/comments/**").authenticated()
                         .requestMatchers("/uploads/**").permitAll()
-                        .requestMatchers("/api/appointments/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/appointments/availability",
+                                "/api/appointments/doctor/*/hospitals").permitAll()
+                        .requestMatchers("/api/appointments/**").authenticated()
                         .requestMatchers("/api/auth/register").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/hospitals").hasRole("ADMIN")
-                        .requestMatchers("/api/hospitals/**").hasRole("ADMIN")
+                        .requestMatchers("/api/communities/mine", "/api/communities/joined",
+                                "/api/communities/*/members").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/communities", "/api/communities/**").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/communities/**").authenticated()
                         .requestMatchers("/api/communities/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/posts").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/posts/*").authenticated()
                         .requestMatchers("/api/posts/**").permitAll()
-                        .requestMatchers("/api/chat/**").permitAll()
+                        .requestMatchers("/api/chat/**", "/api/nlp/**").authenticated()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/user/**").hasRole("USER")
                         .anyRequest().authenticated()
@@ -106,7 +120,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public PasswordEncoder passwordEncoder() {
+    public static PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 }

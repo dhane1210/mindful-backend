@@ -16,7 +16,7 @@ public class DoctorProfileDto {
     private String specialty;
     private Integer xpPoints;
     private BadgeTier badgeTier;
-    private UserDto user;
+    private RosterUserDto user;
 
     // ✅ NEW: Ranking fields
     private Integer totalPoints;

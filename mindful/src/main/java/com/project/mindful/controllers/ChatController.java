@@ -5,11 +5,11 @@ import com.project.mindful.models.User;
 import com.project.mindful.repositories.UserRepository;
 import com.project.mindful.services.ChatService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.security.Principal;
 import java.util.List;
 
 @RestController
@@ -20,49 +20,27 @@ public class ChatController {
     private final UserRepository userRepository;
 
     @PostMapping("/message")
-    public ResponseEntity<ChatMessageDto> saveMessage(
-            @RequestBody ChatMessageDto chatMessageDto,
-            @AuthenticationPrincipal UserDetails userDetails) {
-
-        if (chatMessageDto.getUserId() == null || chatMessageDto.getUsername() == null) {
-            User currentUser = userRepository.findByEmail(userDetails.getUsername())
-                    .orElseThrow(() -> new RuntimeException("User not found"));
-
-            if (chatMessageDto.getUserId() == null) {
-                chatMessageDto.setUserId(currentUser.getId());
-            }
-            if (chatMessageDto.getUsername() == null) {
-                chatMessageDto.setUsername(currentUser.getUsername());
-            }
-        }
-
-        return ResponseEntity.ok(convertToDto(chatService.saveMessage(chatMessageDto)));
+    public ChatMessageDto saveMessage(@RequestBody ChatMessageDto request, Principal principal) {
+        return chatService.saveMessage(request, caller(principal));
     }
 
     @GetMapping("/room/{roomId}")
-    public ResponseEntity<List<ChatMessageDto>> getMessagesByRoomId(@PathVariable String roomId) {
-        return ResponseEntity.ok(chatService.getMessagesByRoomId(roomId));
+    public List<ChatMessageDto> getMessagesByRoomId(@PathVariable String roomId, Principal principal) {
+        return chatService.getMessagesByRoomId(roomId, caller(principal).getId());
     }
 
     @GetMapping("/community/{communityId}")
-    public ResponseEntity<List<ChatMessageDto>> getMessagesByCommunityId(@PathVariable Long communityId) {
-        return ResponseEntity.ok(chatService.getMessagesByCommunityId(communityId));
+    public List<ChatMessageDto> getMessagesByCommunityId(@PathVariable Long communityId, Principal principal) {
+        return chatService.getMessagesByCommunityId(communityId, caller(principal).getId());
     }
 
     @GetMapping("/user/{userId}")
-    public ResponseEntity<List<ChatMessageDto>> getMessagesByUserId(@PathVariable Long userId) {
-        return ResponseEntity.ok(chatService.getMessagesByUserId(userId));
+    public List<ChatMessageDto> getMessagesByUserId(@PathVariable Long userId, Principal principal) {
+        return chatService.getMessagesByUserId(userId, caller(principal).getId());
     }
 
-    private ChatMessageDto convertToDto(com.project.mindful.models.ChatMessage chatMessage) {
-        return ChatMessageDto.builder()
-                .id(chatMessage.getId())
-                .roomId(chatMessage.getRoomId())
-                .userId(chatMessage.getUserId())
-                .username(chatMessage.getUsername())
-                .message(chatMessage.getMessage())
-                .timestamp(chatMessage.getTimestamp())
-                .communityId(chatMessage.getCommunityId())
-                .build();
+    private User caller(Principal principal) {
+        return userRepository.findByEmail(principal.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 }

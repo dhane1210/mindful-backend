@@ -1,135 +1,119 @@
 package com.project.mindful.services.impl;
 
-
+import com.project.mindful.dtos.AnalyzeRequest;
 import com.project.mindful.dtos.NlpResultDto;
+import com.project.mindful.models.Community;
 import com.project.mindful.models.NlpResult;
-import com.project.mindful.repositories.CommunityRepository;
+import com.project.mindful.models.User;
+import com.project.mindful.repositories.BlogRepository;
 import com.project.mindful.repositories.NlpResultRepository;
-import com.project.mindful.repositories.UserRepository;
+import com.project.mindful.repositories.PostRepository;
+import com.project.mindful.services.CommunityAccess;
 import com.project.mindful.services.NlpService;
 import lombok.RequiredArgsConstructor;
-import org.modelmapper.ModelMapper;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 public class NlpServiceImpl implements NlpService {
-
     private final NlpResultRepository nlpResultRepository;
-    private final UserRepository userRepository;
-    private final CommunityRepository communityRepository;
-    private final ModelMapper modelMapper;
-    private final RestTemplate restTemplate;
-
-    @Value("${nlp.service.url:http://localhost:5001/predict}")
-    private String nlpServiceUrl;
+    private final PostRepository postRepository;
+    private final BlogRepository blogRepository;
+    private final CommunityAccess communityAccess;
+    private final FlaskNlpClient flask;
+    private final NlpResultProvenance provenance;
 
     @Override
-    public NlpResultDto analyzeText(String text, Long sourceId, NlpResult.ContentType contentType,
-                                    Long userId, Long communityId) {
-
-        // Call Flask NLP service
-        FlaskNlpRequest request = new FlaskNlpRequest(text);
-        FlaskNlpResponse response = restTemplate.postForObject(
-                nlpServiceUrl, request, FlaskNlpResponse.class);
-
-        if (response == null) {
-            throw new RuntimeException("NLP service returned null response");
+    public NlpResultDto analyzeText(AnalyzeRequest request, User caller) {
+        if (request.sourceId() == null || request.sourceId() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        NlpResult.ContentType type = request.contentType() == null ? NlpResult.ContentType.POST : request.contentType();
+        Source source = switch (type) {
+            case POST -> postRepository.findById(request.sourceId())
+                    .filter(post -> !Boolean.TRUE.equals(post.getIsDeleted()))
+                    .map(post -> new Source(post.getAuthor(), post.getCommunity(), post.getBody()))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            case BLOG -> blogRepository.findById(request.sourceId())
+                    .map(blog -> new Source(blog.getAuthor(), blog.getCommunity(), blog.getContent()))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        };
+        Long communityId = source.community() == null ? null : source.community().getId();
+        if (source.author() == null || !caller.getId().equals(source.author().getId())
+                || (request.communityId() != null && !Objects.equals(request.communityId(), communityId))
+                || (communityId != null && !communityAccess.permits(communityId, caller.getId()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
 
-        // Save result to database
-        NlpResult nlpResult = NlpResult.builder()
-                .sourceId(sourceId)
-                .contentType(contentType != null ? contentType : NlpResult.ContentType.POST) // default fallback
-                .user(userId != null ? userRepository.findById(userId).orElse(null) : null)
-                .community(communityId != null ? communityRepository.findById(communityId).orElse(null) : null)
-                .analyzedText(text.length() > 5000 ? text.substring(0, 5000) : text)
-                .prediction(response.getPrediction())
-                .confidenceScore(response.getConfidence())
+        FlaskNlpClient.Prediction prediction = flask.predict(source.text());
+        NlpResult result = NlpResult.builder()
+                .sourceId(request.sourceId())
+                .contentType(type)
+                .user(caller)
+                .community(source.community())
+                .analyzedText(source.text())
+                .confidenceScore(prediction.confidence())
                 .build();
-
-        NlpResult savedResult = nlpResultRepository.save(nlpResult);
-        return convertToDto(savedResult);
+        result.setPrediction(provenance.seal(result, prediction.label()));
+        return toDto(nlpResultRepository.save(result), prediction.label());
     }
 
     @Override
-    public List<NlpResultDto> getResultsByUser(Long userId) {
-        return nlpResultRepository.findByUserId(userId).stream()
-                .map(this::convertToDto)
+    public List<NlpResultDto> getResultsByUser(long userId, long callerId) {
+        if (userId != callerId) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        return verifiedResults(nlpResultRepository.findByUserId(callerId));
+    }
+
+    @Override
+    public List<NlpResultDto> getResultsByCommunity(long communityId, long callerId) {
+        return verifiedResults(nlpResultRepository.findByUserIdAndCommunityId(callerId, communityId));
+    }
+
+    @Override
+    public List<NlpResultDto> getResultsByPrediction(String prediction, long callerId) {
+        return nlpResultRepository.findByUserId(callerId).stream()
+                .filter(result -> provenance.verifiedLabel(result).filter(prediction::equals).isPresent())
+                .map(result -> toDto(result, prediction))
                 .toList();
     }
 
     @Override
-    public List<NlpResultDto> getResultsByCommunity(Long communityId) {
-        return nlpResultRepository.findByCommunityId(communityId).stream()
-                .map(this::convertToDto)
-                .toList();
+    public NlpResultDto getResultById(long id, long callerId) {
+        return nlpResultRepository.findByIdAndUserId(id, callerId)
+                .flatMap(this::verifiedResult)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
-    @Override
-    public List<NlpResultDto> getResultsByPrediction(String prediction) {
-        return nlpResultRepository.findByPrediction(prediction).stream()
-                .map(this::convertToDto)
-                .toList();
+    private List<NlpResultDto> verifiedResults(List<NlpResult> results) {
+        return results.stream().flatMap(result -> verifiedResult(result).stream()).toList();
     }
 
-    @Override
-    public NlpResultDto getResultById(Long id) {
-        return nlpResultRepository.findById(id)
-                .map(this::convertToDto)
-                .orElseThrow(() -> new RuntimeException("NLP result not found"));
+    private Optional<NlpResultDto> verifiedResult(NlpResult result) {
+        return provenance.verifiedLabel(result).map(label -> toDto(result, label));
     }
 
-    private NlpResultDto convertToDto(NlpResult nlpResult) {
-        NlpResultDto dto = modelMapper.map(nlpResult, NlpResultDto.class);
-        if (nlpResult.getUser() != null) {
-            dto.setUserId(nlpResult.getUser().getId());
-        }
-        if (nlpResult.getCommunity() != null) {
-            dto.setCommunityId(nlpResult.getCommunity().getId());
-        }
-        return dto;
+    private NlpResultDto toDto(NlpResult result, String prediction) {
+        return NlpResultDto.builder()
+                .id(result.getId())
+                .sourceId(result.getSourceId())
+                .contentType(result.getContentType())
+                .userId(result.getUser().getId())
+                .communityId(result.getCommunity() == null ? null : result.getCommunity().getId())
+                .analyzedText(result.getAnalyzedText())
+                .prediction(prediction)
+                .confidenceScore(result.getConfidenceScore())
+                .createdAt(result.getCreatedAt())
+                .build();
     }
 
-    // Inner classes for Flask API communication
-    private static class FlaskNlpRequest {
-        private String text;
-
-        public FlaskNlpRequest(String text) {
-            this.text = text;
-        }
-
-        public String getText() {
-            return text;
-        }
-
-        public void setText(String text) {
-            this.text = text;
-        }
-    }
-
-    private static class FlaskNlpResponse {
-        private String prediction;
-        private Double confidence;
-
-        public String getPrediction() {
-            return prediction;
-        }
-
-        public void setPrediction(String prediction) {
-            this.prediction = prediction;
-        }
-
-        public Double getConfidence() {
-            return confidence;
-        }
-
-        public void setConfidence(Double confidence) {
-            this.confidence = confidence;
-        }
+    private record Source(User author, Community community, String text) {
     }
 }

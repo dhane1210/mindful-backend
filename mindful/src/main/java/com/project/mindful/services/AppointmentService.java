@@ -8,8 +8,8 @@ import java.util.List;
 public interface AppointmentService {
     List<AppointmentDto> getAppointmentsForUser(Long userId);
     List<AppointmentDto> getAppointmentsForDoctor(Long doctorId);
-    AppointmentDto createAppointment(CreateAppointmentRequest request);
-    AppointmentDto updateAppointmentStatus(Long appointmentId, UpdateAppointmentStatusRequest request);
+    AppointmentDto createAppointment(CreateAppointmentRequest request, Long callerId);
+    AppointmentDto updateAppointmentStatus(Long appointmentId, UpdateAppointmentStatusRequest request, Long callerId);
 
     List<AvailabilitySlotDto> getDoctorAvailability(Long doctorId);
     AvailabilitySlotDto createAvailabilitySlot(User doctor, CreateAvailabilityRequest request);

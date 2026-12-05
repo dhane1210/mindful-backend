@@ -4,13 +4,13 @@ package com.project.mindful.services.impl;
 import com.project.mindful.dtos.CommentDto;
 import com.project.mindful.models.Comment;
 import com.project.mindful.models.Post;
-import com.project.mindful.models.User;
 import com.project.mindful.repositories.CommentRepository;
-import com.project.mindful.repositories.PostRepository;
 import com.project.mindful.repositories.UserRepository;
 import com.project.mindful.services.CommentService;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,29 +22,27 @@ import java.util.stream.Collectors;
 public class CommentServiceImpl implements CommentService {
 
     private final CommentRepository commentRepository;
-    private final PostRepository postRepository;
+    private final DiscussionAccess access;
     private final UserRepository userRepository;
     private final ModelMapper modelMapper;
 
     @Override
     @Transactional
-    public CommentDto addComment(CommentDto dto) {
+    public CommentDto addComment(CommentDto dto, Long callerId) {
         Comment comment = new Comment();
         comment.setBody(dto.getBody());
 
-        Post post = postRepository.findById(dto.getPostId())
-                .orElseThrow(() -> new RuntimeException("Post not found"));
+        Post post = access.post(dto.getPostId());
+        access.requireMember(post, callerId);
         comment.setPost(post);
+        comment.setAuthor(userRepository.getReferenceById(callerId));
 
-        User author = userRepository.findById(dto.getAuthorId())
-                .orElseThrow(() -> new RuntimeException("User not found"));
-        comment.setAuthor(author);
-
-        // Handle nested comments
         if (dto.getParentCommentId() != null) {
-            Comment parentComment = commentRepository.findById(dto.getParentCommentId())
-                    .orElseThrow(() -> new RuntimeException("Parent comment not found"));
-            comment.setParentComment(parentComment);
+            Comment parent = access.comment(dto.getParentCommentId());
+            if (!parent.getPost().getId().equals(post.getId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            }
+            comment.setParentComment(parent);
         }
 
         Comment savedComment = commentRepository.save(comment);
@@ -53,57 +51,63 @@ public class CommentServiceImpl implements CommentService {
 
     @Override
     @Transactional
-    public CommentDto addReply(Long parentCommentId, CommentDto dto) {
-        Comment parentComment = commentRepository.findById(parentCommentId)
-                .orElseThrow(() -> new RuntimeException("Parent comment not found"));
+    public CommentDto addReply(Long parentCommentId, CommentDto dto, Long callerId) {
+        Comment parentComment = access.comment(parentCommentId);
 
         dto.setParentCommentId(parentCommentId);
         dto.setPostId(parentComment.getPost().getId());
 
-        return addComment(dto);
+        return addComment(dto, callerId);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<CommentDto> getCommentsByPost(Long postId) {
-        // Get top-level comments (no parent)
+    public List<CommentDto> getCommentsByPost(Long postId, Long callerId) {
+        access.requireMember(access.post(postId), callerId);
         List<Comment> topLevelComments = commentRepository.findByPostIdAndParentCommentIsNull(postId);
         return topLevelComments.stream()
+                .filter(comment -> !Boolean.TRUE.equals(comment.getIsDeleted()))
                 .map(this::convertToDtoWithReplies)
                 .collect(Collectors.toList());
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<CommentDto> getRepliesByComment(Long commentId) {
+    public List<CommentDto> getRepliesByComment(Long commentId, Long callerId) {
+        Comment parent = access.comment(commentId);
+        access.requireMember(parent.getPost(), callerId);
         List<Comment> replies = commentRepository.findByParentCommentId(commentId);
         return replies.stream()
+                .filter(reply -> sameLivePost(parent, reply))
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
     }
 
     @Override
     @Transactional
-    public void deleteComment(Long id) {
-        Comment comment = commentRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Comment not found"));
+    public void deleteComment(Long id, Long callerId) {
+        Comment comment = access.comment(id);
 
-        // Soft delete - mark as deleted instead of actually deleting
+        access.requireMember(comment.getPost(), callerId);
+        if (!comment.getAuthor().getId().equals(callerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        // Preserve the reply relationship for the soft-deleted record.
         comment.setIsDeleted(true);
         commentRepository.save(comment);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public CommentDto getComment(Long id) {
-        Comment comment = commentRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Comment not found"));
+    public CommentDto getComment(Long id, Long callerId) {
+        Comment comment = access.comment(id);
+        access.requireMember(comment.getPost(), callerId);
         return convertToDtoWithReplies(comment);
     }
 
     private CommentDto convertToDto(Comment comment) {
         CommentDto dto = modelMapper.map(comment, CommentDto.class);
-        dto.setAuthorName(comment.getAuthor().getUsername());
+        dto.setAuthorName(comment.getAuthor().getDisplayUsername());
 //        dto.setAuthorAvatar(comment.getAuthor().getAvatarUrl()); // Add avatar URL to User model if needed
         dto.setReplyCount(commentRepository.countByParentCommentId(comment.getId()));
         // You can add reaction count here if needed
@@ -115,10 +119,15 @@ public class CommentServiceImpl implements CommentService {
 
         // Recursively get replies
         List<CommentDto> replies = comment.getReplies().stream()
+                .filter(reply -> sameLivePost(comment, reply))
                 .map(this::convertToDtoWithReplies)
                 .collect(Collectors.toList());
 
         dto.setReplies(replies);
         return dto;
+    }
+    private boolean sameLivePost(Comment parent, Comment reply) {
+        return !Boolean.TRUE.equals(reply.getIsDeleted())
+                && parent.getPost().getId().equals(reply.getPost().getId());
     }
 }

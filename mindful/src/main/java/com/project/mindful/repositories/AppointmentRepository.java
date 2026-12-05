@@ -20,4 +20,14 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                                                  @Param("end") LocalDateTime end);
 
     long countByDoctorIdAndStatus(Long doctorId, AppointmentStatus status);
+    boolean existsByDoctorIdAndHospitalIdAndStatusIn(Long doctorId, Long hospitalId, List<AppointmentStatus> states);
+
+    @Query("""
+            select count(a) > 0 from Appointment a left join a.availabilitySlot s
+            where a.doctor.id = :doctor and a.status in ('PENDING', 'CONFIRMED')
+            and ((s.id is not null and s.startTime < :end and s.endTime > :start)
+              or (s.id is null and a.scheduledAt >= :start and a.scheduledAt < :end))
+            """)
+    boolean hasReservationOverlap(@Param("doctor") Long doctor, @Param("start") LocalDateTime start,
+                                  @Param("end") LocalDateTime end);
 }

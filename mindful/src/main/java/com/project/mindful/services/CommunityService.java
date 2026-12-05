@@ -1,7 +1,7 @@
 package com.project.mindful.services;
 
 import com.project.mindful.dtos.CommunityDto;
-import com.project.mindful.dtos.UserDto;
+import com.project.mindful.dtos.RosterUserDto;
 import com.project.mindful.models.Community;
 
 import java.util.List;
@@ -12,7 +12,7 @@ public interface CommunityService {
     List<CommunityDto> getCommunitiesByCreator(Long creatorId);
     CommunityDto getCommunity(Long id);
     void joinCommunity(Long communityId, Long userId);
-    List<UserDto> getCommunityMembers(Long communityId);
+    List<RosterUserDto> getCommunityMembers(Long communityId, Long callerId);
     List<CommunityDto> getCommunitiesByUserMembership(Long userId);
     Community getCommunityEntity(Long id);
     void deleteCommunity(Long id);

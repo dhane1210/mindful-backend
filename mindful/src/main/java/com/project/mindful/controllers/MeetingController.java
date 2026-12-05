@@ -1,7 +1,7 @@
 package com.project.mindful.controllers;
 
 import com.project.mindful.dtos.MeetingDto;
-import com.project.mindful.dtos.UserDto;
+import com.project.mindful.dtos.RosterUserDto;
 import com.project.mindful.repositories.UserRepository;
 import com.project.mindful.services.MeetingService;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +11,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.security.Principal;
+import com.project.mindful.services.RequestAccount;
 
 @RestController
 @RequestMapping("/api/meetings")
@@ -18,22 +20,25 @@ import java.util.List;
 public class MeetingController {
 
     private final MeetingService meetingService;
+    private final RequestAccount accounts;
     private final UserRepository userRepository;
 
 
     @PostMapping
-    public ResponseEntity<MeetingDto> createMeeting(@RequestBody MeetingDto dto) {
+    public ResponseEntity<MeetingDto> createMeeting(@RequestBody MeetingDto dto,
+                                                     @AuthenticationPrincipal UserDetails userDetails) {
+        dto.setHostId(getUserIdFromPrincipal(userDetails));
         return ResponseEntity.ok(meetingService.createMeeting(dto));
     }
 
     @GetMapping("/community/{communityId}")
-    public ResponseEntity<List<MeetingDto>> getCommunityMeetings(@PathVariable Long communityId) {
-        return ResponseEntity.ok(meetingService.getCommunityMeetings(communityId));
+    public ResponseEntity<List<MeetingDto>> getCommunityMeetings(@PathVariable Long communityId, Principal principal) {
+        return ResponseEntity.ok(meetingService.getCommunityMeetings(communityId, accounts.id(principal)));
     }
 
     @GetMapping("/{meetingId}")
-    public ResponseEntity<MeetingDto> getMeeting(@PathVariable String meetingId) {
-        return ResponseEntity.ok(meetingService.getMeetingByMeetingId(meetingId));
+    public ResponseEntity<MeetingDto> getMeeting(@PathVariable String meetingId, Principal principal) {
+        return ResponseEntity.ok(meetingService.getMeetingByMeetingId(meetingId, accounts.id(principal)));
     }
 
     @PostMapping("/{meetingId}/join")
@@ -53,8 +58,9 @@ public class MeetingController {
     }
 
     @GetMapping("/{meetingId}/attendees")
-    public ResponseEntity<List<UserDto>> getAttendees(@PathVariable Long meetingId) {
-        return ResponseEntity.ok(meetingService.getMeetingAttendees(meetingId));
+    public ResponseEntity<List<RosterUserDto>> getAttendees(@PathVariable Long meetingId,
+                                                            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(meetingService.getMeetingAttendees(meetingId, getUserIdFromPrincipal(userDetails)));
     }
 
     private Long getUserIdFromPrincipal(UserDetails userDetails) {

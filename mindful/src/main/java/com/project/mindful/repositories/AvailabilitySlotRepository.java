@@ -24,4 +24,6 @@ public interface AvailabilitySlotRepository extends JpaRepository<AvailabilitySl
 
     List<AvailabilitySlot> findByDoctorIdAndHospitalIdAndIsAvailableTrue(Long doctorId, Long hospitalId);
 
+    boolean existsByDoctorAndStartTimeLessThanAndEndTimeGreaterThan(User doctor, LocalDateTime end, LocalDateTime start);
+    boolean existsByDoctorIdAndHospitalIdAndEndTimeAfter(Long doctorId, Long hospitalId, LocalDateTime time);
 }

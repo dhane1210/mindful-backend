@@ -5,7 +5,13 @@ import com.project.mindful.enums.AppointmentStatus;
 import com.project.mindful.models.*;
 import com.project.mindful.repositories.*;
 import com.project.mindful.services.AppointmentService;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import com.project.mindful.enums.Role;
+import com.project.mindful.enums.UserStatus;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
@@ -39,28 +45,25 @@ public class AppointmentServiceImpl implements AppointmentService {
     }
 
     @Override
-    @Transactional
-    public AppointmentDto createAppointment(CreateAppointmentRequest request) {
-        User doctor = userRepository.findById(request.getDoctorId())
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
-
-        User patient = userRepository.findById(request.getPatientId())
-                .orElseThrow(() -> new RuntimeException("Patient not found"));
-
-        Hospital hospital = hospitalRepository.findById(request.getHospitalId())
-                .orElseThrow(() -> new RuntimeException("Hospital not found"));
-
-        AvailabilitySlot slot = availabilitySlotRepository.findById(request.getAvailabilitySlotId())
-                .orElseThrow(() -> new RuntimeException("Availability slot not found"));
-
-        // Check if slot is available
-        if (!slot.getIsAvailable()) {
-            throw new RuntimeException("This time slot is no longer available");
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public AppointmentDto createAppointment(CreateAppointmentRequest request, Long callerId) {
+        if (request.getDoctorId() == null || request.getHospitalId() == null || request.getAvailabilitySlotId() == null) {
+            throw error(HttpStatus.BAD_REQUEST);
         }
-
-        // Check if doctor works at this hospital
-        if (!doctorHospitalRepository.existsByDoctorAndHospitalId(doctor, hospital.getId())) {
-            throw new RuntimeException("Doctor does not work at this hospital");
+        User doctor = lockDoctor(request.getDoctorId());
+        User patient = userRepository.findById(callerId).orElseThrow(() -> error(HttpStatus.UNAUTHORIZED));
+        AvailabilitySlot slot = availabilitySlotRepository.findById(request.getAvailabilitySlotId())
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND));
+        Hospital hospital = slot.getHospital();
+        if (!slot.getDoctor().getId().equals(doctor.getId()) || !hospital.getId().equals(request.getHospitalId())
+                || !doctorHospitalRepository.existsByDoctorAndHospitalId(doctor, hospital.getId())
+                || (request.getScheduledAt() != null && !request.getScheduledAt().equals(slot.getStartTime()))) {
+            throw error(HttpStatus.BAD_REQUEST);
+        }
+        if (!slot.getStartTime().isAfter(LocalDateTime.now()) || !Boolean.TRUE.equals(slot.getIsAvailable())
+                || slot.getAppointment() != null || appointmentRepo.hasReservationOverlap(
+                        doctor.getId(), slot.getStartTime(), slot.getEndTime())) {
+            throw error(HttpStatus.CONFLICT);
         }
 
         Appointment appointment = Appointment.builder()
@@ -68,7 +71,7 @@ public class AppointmentServiceImpl implements AppointmentService {
                 .user(patient)
                 .hospital(hospital)
                 .availabilitySlot(slot)
-                .scheduledAt(request.getScheduledAt())
+                .scheduledAt(slot.getStartTime())
                 .reason(request.getReason())
                 .status(AppointmentStatus.PENDING)
                 .build();
@@ -82,19 +85,41 @@ public class AppointmentServiceImpl implements AppointmentService {
     }
 
     @Override
-    @Transactional
-    public AppointmentDto updateAppointmentStatus(Long appointmentId, UpdateAppointmentStatusRequest request) {
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public AppointmentDto updateAppointmentStatus(Long appointmentId, UpdateAppointmentStatusRequest request, Long callerId) {
+        User doctor = lockDoctor(callerId);
         Appointment appointment = appointmentRepo.findById(appointmentId)
-                .orElseThrow(() -> new RuntimeException("Appointment not found"));
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND));
+        if (!appointment.getDoctor().getId().equals(callerId)) {
+            throw error(HttpStatus.FORBIDDEN);
+        }
 
-        appointment.setStatus(request.getStatus());
+        AppointmentStatus current = appointment.getStatus();
+        AppointmentStatus next = request.getStatus();
+        if (next == null) {
+            throw error(HttpStatus.BAD_REQUEST);
+        }
+        if (current == next) {
+            return convertToAppointmentDto(appointment);
+        }
+        AvailabilitySlot slot = appointment.getAvailabilitySlot();
+        LocalDateTime end = slot == null ? appointment.getScheduledAt() : slot.getEndTime();
+        boolean allowed = switch (current) {
+            case PENDING -> next == AppointmentStatus.CONFIRMED || next == AppointmentStatus.CANCELLED;
+            case CONFIRMED -> next == AppointmentStatus.CANCELLED
+                    || ((next == AppointmentStatus.COMPLETED || next == AppointmentStatus.NO_SHOW)
+                    && !LocalDateTime.now().isBefore(end));
+            default -> false;
+        };
+        if (!allowed) {
+            throw error(HttpStatus.CONFLICT);
+        }
+        appointment.setStatus(next);
         appointment.setNotes(request.getNotes());
-
-        // If cancelled, make the time slot available again
-        if (request.getStatus() == AppointmentStatus.CANCELLED && appointment.getAvailabilitySlot() != null) {
-            AvailabilitySlot slot = appointment.getAvailabilitySlot();
-            slot.setIsAvailable(true);
-            availabilitySlotRepository.save(slot);
+        if (next == AppointmentStatus.CANCELLED && slot != null) {
+            appointment.setAvailabilitySlot(null);
+            slot.setIsAvailable(slot.getStartTime().isAfter(LocalDateTime.now())
+                    && doctorHospitalRepository.existsByDoctorAndHospitalId(doctor, slot.getHospital().getId()));
         }
 
         Appointment updatedAppointment = appointmentRepo.save(appointment);
@@ -104,30 +129,30 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     public List<AvailabilitySlotDto> getDoctorAvailability(Long doctorId) {
         User doctor = userRepository.findById(doctorId)
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND));
 
         return availabilitySlotRepository.findByDoctorAndIsAvailableTrue(doctor)
-                .stream().map(this::convertToAvailabilitySlotDto)
+                .stream().filter(slot -> slot.getStartTime().isAfter(LocalDateTime.now())).map(this::convertToAvailabilitySlotDto)
                 .collect(Collectors.toList());
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public AvailabilitySlotDto createAvailabilitySlot(User doctor, CreateAvailabilityRequest request) {
-        Hospital hospital = hospitalRepository.findById(request.getHospitalId())
-                .orElseThrow(() -> new RuntimeException("Hospital not found"));
-
-        // Check if doctor works at this hospital
-        if (!doctorHospitalRepository.existsByDoctorAndHospitalId(doctor, hospital.getId())) {
-            throw new RuntimeException("Doctor does not work at this hospital");
+        doctor = lockDoctor(doctor.getId());
+        if (request.getHospitalId() == null || request.getStartTime() == null || request.getEndTime() == null
+                || !request.getStartTime().isAfter(LocalDateTime.now())
+                || !request.getEndTime().isAfter(request.getStartTime())) {
+            throw error(HttpStatus.BAD_REQUEST);
         }
-
-        // Check for overlapping slots
-        List<AvailabilitySlot> existingSlots = availabilitySlotRepository.findByDoctorAndStartTimeBetween(
-                doctor, request.getStartTime(), request.getEndTime());
-
-        if (!existingSlots.isEmpty()) {
-            throw new RuntimeException("Time slot overlaps with existing availability");
+        Hospital hospital = hospitalRepository.findById(request.getHospitalId())
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND));
+        if (!doctorHospitalRepository.existsByDoctorAndHospitalId(doctor, hospital.getId())) {
+            throw error(HttpStatus.BAD_REQUEST);
+        }
+        if (availabilitySlotRepository.existsByDoctorAndStartTimeLessThanAndEndTimeGreaterThan(
+                doctor, request.getEndTime(), request.getStartTime())) {
+            throw error(HttpStatus.CONFLICT);
         }
 
         AvailabilitySlot slot = AvailabilitySlot.builder()
@@ -143,18 +168,19 @@ public class AppointmentServiceImpl implements AppointmentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void deleteAvailabilitySlot(Long slotId, User doctor) {
+        doctor = lockDoctor(doctor.getId());
         AvailabilitySlot slot = availabilitySlotRepository.findById(slotId)
-                .orElseThrow(() -> new RuntimeException("Availability slot not found"));
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND));
 
         if (!slot.getDoctor().getId().equals(doctor.getId())) {
-            throw new RuntimeException("Cannot delete another doctor's availability slot");
+            throw error(HttpStatus.FORBIDDEN);
         }
 
         // Check if slot has an appointment
         if (slot.getAppointment() != null) {
-            throw new RuntimeException("Cannot delete slot with existing appointment");
+            throw error(HttpStatus.CONFLICT);
         }
 
         availabilitySlotRepository.delete(slot);
@@ -163,18 +189,20 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     public List<HospitalDto> getDoctorHospitals(Long doctorId) {
         User doctor = userRepository.findById(doctorId)
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND));
 
+        requireActiveDoctor(doctor);
         return doctorHospitalRepository.findByDoctor(doctor)
                 .stream().map(dh -> mapper.map(dh.getHospital(), HospitalDto.class))
                 .collect(Collectors.toList());
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean addHospitalToDoctor(User doctor, Long hospitalId) {
+        doctor = lockDoctor(doctor.getId());
         Hospital hospital = hospitalRepository.findById(hospitalId)
-                .orElseThrow(() -> new RuntimeException("Hospital not found"));
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND));
 
         // Check if already associated
         if (doctorHospitalRepository.existsByDoctorAndHospitalId(doctor, hospitalId)) {
@@ -191,8 +219,9 @@ public class AppointmentServiceImpl implements AppointmentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean removeHospitalFromDoctor(User doctor, Long hospitalId) {
+        doctor = lockDoctor(doctor.getId());
         List<DoctorHospital> associations = doctorHospitalRepository.findByDoctor(doctor);
         DoctorHospital associationToRemove = associations.stream()
                 .filter(dh -> dh.getHospital().getId().equals(hospitalId))
@@ -200,6 +229,12 @@ public class AppointmentServiceImpl implements AppointmentService {
                 .orElse(null);
 
         if (associationToRemove != null) {
+            if (availabilitySlotRepository.existsByDoctorIdAndHospitalIdAndEndTimeAfter(
+                    doctor.getId(), hospitalId, LocalDateTime.now())
+                    || appointmentRepo.existsByDoctorIdAndHospitalIdAndStatusIn(doctor.getId(), hospitalId,
+                            List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED))) {
+                throw error(HttpStatus.CONFLICT);
+            }
             doctorHospitalRepository.delete(associationToRemove);
             return true;
         }
@@ -220,8 +255,8 @@ public class AppointmentServiceImpl implements AppointmentService {
 
     private AppointmentDto convertToAppointmentDto(Appointment appointment) {
         AppointmentDto dto = mapper.map(appointment, AppointmentDto.class);
-        dto.setDoctorName(appointment.getDoctor().getUsername());
-        dto.setUserName(appointment.getUser().getUsername());
+        dto.setDoctorName(appointment.getDoctor().getDisplayUsername());
+        dto.setUserName(appointment.getUser().getDisplayUsername());
         dto.setHospital(mapper.map(appointment.getHospital(), HospitalDto.class));
         return dto;
     }
@@ -235,18 +270,34 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     public List<AvailabilitySlotDto> getDoctorAvailabilityForHospital(Long doctorId, Long hospitalId) {
         User doctor = userRepository.findById(doctorId)
-                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND));
 
         Hospital hospital = hospitalRepository.findById(hospitalId)
-                .orElseThrow(() -> new RuntimeException("Hospital not found"));
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND));
 
         // Check if doctor works at this hospital
         if (!doctorHospitalRepository.existsByDoctorAndHospitalId(doctor, hospitalId)) {
-            throw new RuntimeException("Doctor does not work at this hospital");
+            throw error(HttpStatus.NOT_FOUND);
         }
 
-        return availabilitySlotRepository.findByDoctorIdAndHospitalIdAndIsAvailableTrue(doctorId, hospitalId)
+        requireActiveDoctor(doctor);
+        return availabilitySlotRepository.findAvailableSlots(doctor, hospitalId, LocalDateTime.now())
                 .stream().map(this::convertToAvailabilitySlotDto)
                 .collect(Collectors.toList());
+    }
+    private User lockDoctor(Long id) {
+        User doctor = userRepository.lockSchedulingDoctor(id).orElseThrow(() -> error(HttpStatus.NOT_FOUND));
+        requireActiveDoctor(doctor);
+        return doctor;
+    }
+
+    private void requireActiveDoctor(User doctor) {
+        if (doctor.getRole() != Role.DOCTOR || doctor.getStatus() != UserStatus.ACTIVE) {
+            throw error(HttpStatus.FORBIDDEN);
+        }
+    }
+
+    private ResponseStatusException error(HttpStatus status) {
+        return new ResponseStatusException(status);
     }
 }

@@ -1,7 +1,7 @@
 package com.project.mindful.services.impl;
 
 import com.project.mindful.dtos.MeetingDto;
-import com.project.mindful.dtos.UserDto;
+import com.project.mindful.dtos.RosterUserDto;
 import com.project.mindful.enums.RsvpStatus;
 import com.project.mindful.models.*;
 import com.project.mindful.repositories.CommunityRepository;
@@ -10,6 +10,8 @@ import com.project.mindful.repositories.MeetingRepository;
 import com.project.mindful.repositories.UserRepository;
 import com.project.mindful.services.MeetingService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 
@@ -27,6 +29,7 @@ public class MeetingServiceImpl implements MeetingService {
     private final CommunityRepository communityRepository;
     private final UserRepository userRepository;
     private final ModelMapper modelMapper;
+    private final com.project.mindful.services.CommunityAccess communityAccess;
 
     @Override
     public MeetingDto createMeeting(MeetingDto dto) {
@@ -54,16 +57,24 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     @Override
-    public List<MeetingDto> getCommunityMeetings(Long communityId) {
+    public List<MeetingDto> getCommunityMeetings(Long communityId, Long callerId) {
         return meetingRepository.findByCommunityIdAndIsActiveTrue(communityId).stream()
-                .map(this::convertToDto)
+                .map(meeting -> hasCommunityAccess(meeting, callerId) ? convertToDto(meeting)
+                        : MeetingDto.builder().id(meeting.getId()).communityId(communityId)
+                        .startTime(meeting.getStartTime()).endTime(meeting.getEndTime())
+                        .isActive(meeting.getIsActive()).build())
                 .collect(Collectors.toList());
     }
 
     @Override
-    public MeetingDto getMeetingByMeetingId(String meetingId) {
+    public MeetingDto getMeetingByMeetingId(String meetingId, Long callerId) {
         Meeting meeting = meetingRepository.findByMeetingId(meetingId)
                 .orElseThrow(() -> new RuntimeException("Meeting not found"));
+        if (!hasCommunityAccess(meeting, callerId)
+                && (callerId == null || attendeeRepository.findByMeetingIdAndUserId(meeting.getId(), callerId)
+                        .filter(attendee -> attendee.getLeftAt() == null).isEmpty())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
         return convertToDto(meeting);
     }
 
@@ -71,6 +82,10 @@ public class MeetingServiceImpl implements MeetingService {
     public void joinMeeting(Long meetingId, Long userId) {
         Meeting meeting = meetingRepository.findById(meetingId)
                 .orElseThrow(() -> new RuntimeException("Meeting not found"));
+
+        if (!hasCommunityAccess(meeting, userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
@@ -104,10 +119,17 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     @Override
-    public List<UserDto> getMeetingAttendees(Long meetingId) {
+    public List<RosterUserDto> getMeetingAttendees(Long meetingId, Long callerId) {
+        Meeting meeting = meetingRepository.findById(meetingId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        if (!meeting.getHost().getId().equals(callerId)
+                && attendeeRepository.findByMeetingIdAndUserId(meetingId, callerId)
+                        .filter(attendee -> attendee.getLeftAt() == null).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
         return attendeeRepository.findByMeetingId(meetingId).stream()
                 .filter(attendee -> attendee.getLeftAt() == null)
-                .map(attendee -> modelMapper.map(attendee.getUser(), UserDto.class))
+                .map(attendee -> RosterUserDto.from(attendee.getUser()))
                 .collect(Collectors.toList());
     }
 
@@ -118,8 +140,12 @@ public class MeetingServiceImpl implements MeetingService {
 
     private MeetingDto convertToDto(Meeting meeting) {
         MeetingDto dto = modelMapper.map(meeting, MeetingDto.class);
-        dto.setHostName(meeting.getHost().getUsername());
+        dto.setHostName(meeting.getHost().getDisplayUsername());
         dto.setAttendeeCount(getAttendeeCount(meeting.getId()));
         return dto;
+    }
+    private boolean hasCommunityAccess(Meeting meeting, Long callerId) {
+        return callerId != null && (meeting.getHost().getId().equals(callerId)
+                || communityAccess.permits(meeting.getCommunity().getId(), callerId));
     }
 }

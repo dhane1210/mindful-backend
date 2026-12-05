@@ -26,6 +26,7 @@ public class BlogServiceImpl implements BlogService {
     @Override
     public BlogDto createBlog(BlogDto dto) {
         Blog blog = modelMapper.map(dto, Blog.class);
+        blog.setId(null);
 
         User author = userRepository.findById(dto.getAuthorId())
                 .orElseThrow(() -> new RuntimeException("User not found"));
@@ -43,8 +44,9 @@ public class BlogServiceImpl implements BlogService {
         // Set author name (handle anonymous)
         if (savedBlog.getAnonymous() != null && savedBlog.getAnonymous()) {
             responseDto.setAuthorName("Anonymous");
+            responseDto.setAuthorId(null);
         } else {
-            responseDto.setAuthorName(author.getUsername());
+            responseDto.setAuthorName(author.getDisplayUsername());
         }
 
         return responseDto;
@@ -57,8 +59,9 @@ public class BlogServiceImpl implements BlogService {
                     BlogDto dto = modelMapper.map(blog, BlogDto.class);
                     if (blog.getAnonymous() != null && blog.getAnonymous()) {
                         dto.setAuthorName("Anonymous");
+                        dto.setAuthorId(null);
                     } else if (blog.getAuthor() != null) {
-                        dto.setAuthorName(blog.getAuthor().getUsername());
+                        dto.setAuthorName(blog.getAuthor().getDisplayUsername());
                     }
                     if (blog.getCommunity() != null) {
                         dto.setCommunityId(blog.getCommunity().getId());
@@ -75,8 +78,9 @@ public class BlogServiceImpl implements BlogService {
                     BlogDto dto = modelMapper.map(blog, BlogDto.class);
                     if (blog.getAnonymous() != null && blog.getAnonymous()) {
                         dto.setAuthorName("Anonymous");
+                        dto.setAuthorId(null);
                     } else if (blog.getAuthor() != null) {
-                        dto.setAuthorName(blog.getAuthor().getUsername());
+                        dto.setAuthorName(blog.getAuthor().getDisplayUsername());
                     }
                     if (blog.getCommunity() != null) {
                         dto.setCommunityId(blog.getCommunity().getId());
@@ -93,8 +97,9 @@ public class BlogServiceImpl implements BlogService {
                     BlogDto dto = modelMapper.map(blog, BlogDto.class);
                     if (blog.getAnonymous() != null && blog.getAnonymous()) {
                         dto.setAuthorName("Anonymous");
+                        dto.setAuthorId(null);
                     } else if (blog.getAuthor() != null) {
-                        dto.setAuthorName(blog.getAuthor().getUsername());
+                        dto.setAuthorName(blog.getAuthor().getDisplayUsername());
                     }
                     if (blog.getCommunity() != null) {
                         dto.setCommunityId(blog.getCommunity().getId());
@@ -105,7 +110,12 @@ public class BlogServiceImpl implements BlogService {
     }
 
     @Override
-    public void deleteBlog(Long id) {
-        blogRepository.deleteById(id);
+    public void deleteBlog(Long id, Long callerId) {
+        Blog blog = blogRepository.findById(id).orElseThrow(() ->
+                new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
+        if (blog.getAuthor() == null || !blog.getAuthor().getId().equals(callerId)) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        }
+        blogRepository.delete(blog);
     }
 }
