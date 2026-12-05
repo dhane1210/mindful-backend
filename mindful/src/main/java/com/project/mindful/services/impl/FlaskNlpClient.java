@@ -5,40 +5,50 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.net.HttpURLConnection;
+import java.net.URI;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 @Component
 class FlaskNlpClient {
-    private final RestTemplate restTemplate;
+    private final ObjectMapper mapper;
+    private final int connectTimeout;
+    private final int readTimeout;
     private final ObjectReader responseReader;
-    private final String url;
+    private final URI url;
     private final Set<String> allowedPredictions;
     private final int maxInputCharacters;
+    private final int maxResponseBytes;
 
-    FlaskNlpClient(RestTemplate restTemplate, ObjectMapper mapper,
+    FlaskNlpClient(ObjectMapper mapper,
+                   @Value("${nlp.service.connect-timeout-ms:2000}") int connectTimeout,
+                   @Value("${nlp.service.read-timeout-ms:10000}") int readTimeout,
                    @Value("${nlp.service.url}") String url,
                    @Value("${nlp.service.allowed-predictions:}") String allowedPredictions,
-                   @Value("${nlp.service.max-input-characters:5000}") int maxInputCharacters) {
-        this.restTemplate = restTemplate;
+                   @Value("${nlp.service.max-input-characters:5000}") int maxInputCharacters,
+                   @Value("${nlp.service.max-response-bytes:16384}") int maxResponseBytes) {
+        this.mapper = mapper;
+        if (connectTimeout <= 0 || readTimeout <= 0) {
+            throw new IllegalArgumentException("NLP timeouts must be positive");
+        }
+        this.connectTimeout = connectTimeout;
+        this.readTimeout = readTimeout;
         this.responseReader = mapper.readerFor(JsonNode.class).with(
                 DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
                 DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY,
                 DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
-        this.url = url;
+        this.url = URI.create(url);
+        if (!"http".equalsIgnoreCase(this.url.getScheme()) && !"https".equalsIgnoreCase(this.url.getScheme())) {
+            throw new IllegalArgumentException("NLP URL must use HTTP or HTTPS");
+        }
         this.allowedPredictions = Arrays.stream(allowedPredictions.split(","))
                 .map(String::strip)
                 .filter(label -> !label.isEmpty())
@@ -51,6 +61,10 @@ class FlaskNlpClient {
             throw new IllegalArgumentException("NLP input limit must be between 1 and 5000");
         }
         this.maxInputCharacters = maxInputCharacters;
+        if (maxResponseBytes <= 0 || maxResponseBytes > 1_048_576) {
+            throw new IllegalArgumentException("NLP response limit must be between 1 and 1048576 bytes");
+        }
+        this.maxResponseBytes = maxResponseBytes;
     }
 
     Prediction predict(String text) {
@@ -61,17 +75,10 @@ class FlaskNlpClient {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
         }
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
         JsonNode response;
         try {
-            var upstream = restTemplate.postForEntity(url, new HttpEntity<>(new Request(text), headers), byte[].class);
-            if (!upstream.getStatusCode().is2xxSuccessful() || upstream.getBody() == null) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
-            }
-            response = responseReader.readValue(upstream.getBody());
-        } catch (RestClientException | IOException | IllegalArgumentException ex) {
+            response = readPrediction(text);
+        } catch (IOException | IllegalArgumentException ex) {
             // Upstream exceptions can contain response bodies, the URL or the analyzed text.
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         }
@@ -90,10 +97,34 @@ class FlaskNlpClient {
         return new Prediction(label.textValue(), score == 0 ? 0 : score);
     }
 
-    private record Request(String text) {
-        @Override
-        public String toString() {
-            return "NLP prediction request";
+    private JsonNode readPrediction(String text) throws IOException {
+        byte[] request = mapper.writeValueAsBytes(java.util.Map.of("text", text));
+        HttpURLConnection connection = (HttpURLConnection) url.toURL().openConnection();
+        try {
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(connectTimeout);
+            connection.setReadTimeout(readTimeout);
+            connection.setRequestMethod("POST");
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setDoOutput(true);
+            connection.setFixedLengthStreamingMode(request.length);
+            try (var output = connection.getOutputStream()) {
+                output.write(request);
+            }
+            if (connection.getResponseCode() / 100 != 2) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+            }
+            try (var input = connection.getInputStream()) {
+                byte[] body = input.readNBytes(maxResponseBytes + 1);
+                if (body.length > maxResponseBytes) {
+                    connection.disconnect();
+                    throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+                }
+                return responseReader.readValue(body);
+            }
+        } finally {
+            connection.disconnect();
         }
     }
 

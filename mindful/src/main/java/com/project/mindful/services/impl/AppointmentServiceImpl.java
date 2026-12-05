@@ -255,8 +255,8 @@ public class AppointmentServiceImpl implements AppointmentService {
 
     private AppointmentDto convertToAppointmentDto(Appointment appointment) {
         AppointmentDto dto = mapper.map(appointment, AppointmentDto.class);
-        dto.setDoctorName(appointment.getDoctor().getUsername());
-        dto.setUserName(appointment.getUser().getUsername());
+        dto.setDoctorName(appointment.getDoctor().getDisplayUsername());
+        dto.setUserName(appointment.getUser().getDisplayUsername());
         dto.setHospital(mapper.map(appointment.getHospital(), HospitalDto.class));
         return dto;
     }

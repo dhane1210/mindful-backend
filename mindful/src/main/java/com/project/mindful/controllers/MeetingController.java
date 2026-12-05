@@ -11,6 +11,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.security.Principal;
+import com.project.mindful.services.RequestAccount;
 
 @RestController
 @RequestMapping("/api/meetings")
@@ -18,6 +20,7 @@ import java.util.List;
 public class MeetingController {
 
     private final MeetingService meetingService;
+    private final RequestAccount accounts;
     private final UserRepository userRepository;
 
 
@@ -29,13 +32,13 @@ public class MeetingController {
     }
 
     @GetMapping("/community/{communityId}")
-    public ResponseEntity<List<MeetingDto>> getCommunityMeetings(@PathVariable Long communityId) {
-        return ResponseEntity.ok(meetingService.getCommunityMeetings(communityId));
+    public ResponseEntity<List<MeetingDto>> getCommunityMeetings(@PathVariable Long communityId, Principal principal) {
+        return ResponseEntity.ok(meetingService.getCommunityMeetings(communityId, accounts.id(principal)));
     }
 
     @GetMapping("/{meetingId}")
-    public ResponseEntity<MeetingDto> getMeeting(@PathVariable String meetingId) {
-        return ResponseEntity.ok(meetingService.getMeetingByMeetingId(meetingId));
+    public ResponseEntity<MeetingDto> getMeeting(@PathVariable String meetingId, Principal principal) {
+        return ResponseEntity.ok(meetingService.getMeetingByMeetingId(meetingId, accounts.id(principal)));
     }
 
     @PostMapping("/{meetingId}/join")

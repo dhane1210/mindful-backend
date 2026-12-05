@@ -7,14 +7,14 @@ import com.project.mindful.enums.ReactionType;
 import com.project.mindful.models.Comment;
 import com.project.mindful.models.Post;
 import com.project.mindful.models.Reaction;
-import com.project.mindful.models.User;
 import com.project.mindful.repositories.CommentRepository;
-import com.project.mindful.repositories.PostRepository;
 import com.project.mindful.repositories.ReactionRepository;
 import com.project.mindful.repositories.UserRepository;
 import com.project.mindful.services.ReactionService;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,63 +29,51 @@ import java.util.stream.Collectors;
 public class ReactionServiceImpl implements ReactionService {
 
     private final ReactionRepository reactionRepository;
-    private final PostRepository postRepository;
+    private final DiscussionAccess access;
     private final CommentRepository commentRepository;
     private final UserRepository userRepository;
     private final ModelMapper modelMapper;
 
     @Override
     @Transactional
-    public ReactionDto addReaction(ReactionDto dto) {
-        // Check if user already reacted to this post/comment
-        Optional<Reaction> existingReaction;
-        if (dto.getPostId() != null) {
-            existingReaction = reactionRepository.findByPostIdAndUserId(dto.getPostId(), dto.getUserId());
-        } else if (dto.getCommentId() != null) {
-            existingReaction = reactionRepository.findByCommentIdAndUserId(dto.getCommentId(), dto.getUserId());
-        } else {
-            throw new RuntimeException("Must specify either postId or commentId");
+    public ReactionDto addReaction(ReactionDto dto, Long callerId) {
+        if ((dto.getPostId() == null) == (dto.getCommentId() == null) || dto.getType() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
+        Comment comment = dto.getCommentId() == null ? null : access.comment(dto.getCommentId());
+        Post post = comment == null ? access.post(dto.getPostId()) : comment.getPost();
+        access.requireMember(post, callerId);
 
-        if (existingReaction.isPresent()) {
-            // Update existing reaction
-            Reaction reaction = existingReaction.get();
-            reaction.setType(dto.getType());
-            Reaction updated = reactionRepository.save(reaction);
-            return convertToDto(updated);
-        } else {
-            // Create new reaction
-            Reaction reaction = new Reaction();
-            reaction.setType(dto.getType());
-
-            User user = userRepository.findById(dto.getUserId())
-                    .orElseThrow(() -> new RuntimeException("User not found"));
-            reaction.setUser(user);
-
-            if (dto.getPostId() != null) {
-                Post post = postRepository.findById(dto.getPostId())
-                        .orElseThrow(() -> new RuntimeException("Post not found"));
-                reaction.setPost(post);
-            } else if (dto.getCommentId() != null) {
-                Comment comment = commentRepository.findById(dto.getCommentId())
-                        .orElseThrow(() -> new RuntimeException("Comment not found"));
-                reaction.setComment(comment);
-            }
-
-            Reaction saved = reactionRepository.save(reaction);
-            return convertToDto(saved);
-        }
+        Optional<Reaction> previous = comment == null
+                ? reactionRepository.findByPostIdAndUserId(post.getId(), callerId)
+                : reactionRepository.findByCommentIdAndUserId(comment.getId(), callerId);
+        Reaction reaction = previous.orElseGet(() -> Reaction.builder()
+                .user(userRepository.getReferenceById(callerId))
+                .post(comment == null ? post : null)
+                .comment(comment)
+                .build());
+        reaction.setType(dto.getType());
+        return convertToDto(reactionRepository.save(reaction));
     }
 
     @Override
     @Transactional
-    public void removeReaction(Long reactionId) {
-        reactionRepository.deleteById(reactionId);
+    public void removeReaction(Long reactionId, Long callerId) {
+        Reaction reaction = reactionRepository.findById(reactionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        Post post = reaction.getComment() == null ? access.post(reaction.getPost().getId())
+                : access.comment(reaction.getComment().getId()).getPost();
+        access.requireMember(post, callerId);
+        if (!reaction.getUser().getId().equals(callerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        reactionRepository.delete(reaction);
     }
 
     @Override
     @Transactional(readOnly = true)
     public ReactionStatsDto getReactionStatsForPost(Long postId, Long userId) {
+        Post post = access.post(postId);
         List<Object[]> reactionCounts = reactionRepository.countReactionsByTypeForPost(postId);
         Map<String, Integer> countsMap = new HashMap<>();
         int total = 0;
@@ -98,7 +86,7 @@ public class ReactionServiceImpl implements ReactionService {
         }
 
         String userReaction = null;
-        if (userId != null) {
+        if (access.permits(post, userId)) {
             Optional<Reaction> userReactionOpt = reactionRepository.findByPostIdAndUserId(postId, userId);
             if (userReactionOpt.isPresent()) {
                 userReaction = userReactionOpt.get().getType().name();
@@ -115,6 +103,7 @@ public class ReactionServiceImpl implements ReactionService {
     @Override
     @Transactional(readOnly = true)
     public ReactionStatsDto getReactionStatsForComment(Long commentId, Long userId) {
+        Post post = access.comment(commentId).getPost();
         List<Object[]> reactionCounts = reactionRepository.countReactionsByTypeForComment(commentId);
         Map<String, Integer> countsMap = new HashMap<>();
         int total = 0;
@@ -127,7 +116,7 @@ public class ReactionServiceImpl implements ReactionService {
         }
 
         String userReaction = null;
-        if (userId != null) {
+        if (access.permits(post, userId)) {
             Optional<Reaction> userReactionOpt = reactionRepository.findByCommentIdAndUserId(commentId, userId);
             if (userReactionOpt.isPresent()) {
                 userReaction = userReactionOpt.get().getType().name();
@@ -143,23 +132,25 @@ public class ReactionServiceImpl implements ReactionService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ReactionDto> getReactionsForPost(Long postId) {
-        return reactionRepository.findByPostId(postId).stream()
+    public List<ReactionDto> getReactionsForPost(Long postId, Long callerId) {
+        access.requireMember(access.post(postId), callerId);
+        return reactionRepository.findByPostIdAndUserId(postId, callerId).stream()
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<ReactionDto> getReactionsForComment(Long commentId) {
-        return reactionRepository.findByCommentId(commentId).stream()
+    public List<ReactionDto> getReactionsForComment(Long commentId, Long callerId) {
+        access.requireMember(access.comment(commentId).getPost(), callerId);
+        return reactionRepository.findByCommentIdAndUserId(commentId, callerId).stream()
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
     }
 
     private ReactionDto convertToDto(Reaction reaction) {
         ReactionDto dto = modelMapper.map(reaction, ReactionDto.class);
-        dto.setUserName(reaction.getUser().getUsername());
+        dto.setUserName(reaction.getUser().getDisplayUsername());
         return dto;
     }
 }

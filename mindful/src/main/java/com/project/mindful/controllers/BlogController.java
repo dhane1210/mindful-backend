@@ -46,8 +46,10 @@ public class BlogController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteBlog(@PathVariable Long id) {
-        blogService.deleteBlog(id);
+    public ResponseEntity<Void> deleteBlog(@PathVariable Long id, Principal principal) {
+        blogService.deleteBlog(id, userRepo.findByEmail(principal.getName())
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.UNAUTHORIZED)).getId());
         return ResponseEntity.noContent().build();
     }
 }

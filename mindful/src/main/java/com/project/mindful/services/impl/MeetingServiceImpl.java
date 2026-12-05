@@ -29,6 +29,7 @@ public class MeetingServiceImpl implements MeetingService {
     private final CommunityRepository communityRepository;
     private final UserRepository userRepository;
     private final ModelMapper modelMapper;
+    private final com.project.mindful.services.CommunityAccess communityAccess;
 
     @Override
     public MeetingDto createMeeting(MeetingDto dto) {
@@ -56,16 +57,24 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     @Override
-    public List<MeetingDto> getCommunityMeetings(Long communityId) {
+    public List<MeetingDto> getCommunityMeetings(Long communityId, Long callerId) {
         return meetingRepository.findByCommunityIdAndIsActiveTrue(communityId).stream()
-                .map(this::convertToDto)
+                .map(meeting -> hasCommunityAccess(meeting, callerId) ? convertToDto(meeting)
+                        : MeetingDto.builder().id(meeting.getId()).communityId(communityId)
+                        .startTime(meeting.getStartTime()).endTime(meeting.getEndTime())
+                        .isActive(meeting.getIsActive()).build())
                 .collect(Collectors.toList());
     }
 
     @Override
-    public MeetingDto getMeetingByMeetingId(String meetingId) {
+    public MeetingDto getMeetingByMeetingId(String meetingId, Long callerId) {
         Meeting meeting = meetingRepository.findByMeetingId(meetingId)
                 .orElseThrow(() -> new RuntimeException("Meeting not found"));
+        if (!hasCommunityAccess(meeting, callerId)
+                && (callerId == null || attendeeRepository.findByMeetingIdAndUserId(meeting.getId(), callerId)
+                        .filter(attendee -> attendee.getLeftAt() == null).isEmpty())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
         return convertToDto(meeting);
     }
 
@@ -73,6 +82,10 @@ public class MeetingServiceImpl implements MeetingService {
     public void joinMeeting(Long meetingId, Long userId) {
         Meeting meeting = meetingRepository.findById(meetingId)
                 .orElseThrow(() -> new RuntimeException("Meeting not found"));
+
+        if (!hasCommunityAccess(meeting, userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
@@ -130,5 +143,9 @@ public class MeetingServiceImpl implements MeetingService {
         dto.setHostName(meeting.getHost().getDisplayUsername());
         dto.setAttendeeCount(getAttendeeCount(meeting.getId()));
         return dto;
+    }
+    private boolean hasCommunityAccess(Meeting meeting, Long callerId) {
+        return callerId != null && (meeting.getHost().getId().equals(callerId)
+                || communityAccess.permits(meeting.getCommunity().getId(), callerId));
     }
 }

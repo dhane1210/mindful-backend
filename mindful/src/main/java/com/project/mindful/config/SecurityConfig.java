@@ -59,11 +59,12 @@ public class SecurityConfig {
                                 "/api/hospitals", "/api/hospitals/*").permitAll()
                         .requestMatchers("/api/hospitals", "/api/hospitals/**").hasRole("ADMIN")
                         .requestMatchers("/api/doctor-ranks/**").permitAll()
-                        .requestMatchers("/api/meetings/*/attendees").authenticated()
+                        .requestMatchers("/api/meetings/*/attendees", "/api/meetings/*").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/meetings", "/api/meetings/**").authenticated()
                         .requestMatchers("/api/meetings/**").permitAll()
-                        .requestMatchers("/api/reactions/**").permitAll()
-                        .requestMatchers("/api/comments/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/reactions/post/*/stats",
+                                "/api/reactions/comment/*/stats").permitAll()
+                        .requestMatchers("/api/reactions/**", "/api/comments/**").authenticated()
                         .requestMatchers("/uploads/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/appointments/availability",
                                 "/api/appointments/doctor/*/hospitals").permitAll()

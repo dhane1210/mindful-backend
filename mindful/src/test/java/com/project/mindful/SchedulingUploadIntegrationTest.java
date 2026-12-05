@@ -36,7 +36,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {"mindful.upload.public-names=approved.png",
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"mindful.upload.public-names=approved.png", "mindful.upload.request-bytes=262144",
         "spring.datasource.hikari.connection-init-sql=SET SESSION innodb_lock_wait_timeout=2"})
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 class SchedulingUploadIntegrationTest {
@@ -49,6 +50,8 @@ class SchedulingUploadIntegrationTest {
     }
 
     @Autowired javax.sql.DataSource dataSource;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
+    @org.springframework.boot.test.web.server.LocalServerPort int port;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JwtService jwt;
@@ -120,6 +123,34 @@ class SchedulingUploadIntegrationTest {
         changeStatus(booked, doctor, "CANCELLED").andExpect(status().isOk());
         assertFalse(slots.findById(slot.getId()).orElseThrow().getIsAvailable());
         assertEquals(2, appointments.findByDoctorId(doctor.getId()).size());
+        Appointment current = appointments.findByDoctorId(doctor.getId()).stream()
+                .filter(appointment -> appointment.getAvailabilitySlot() != null).findFirst().orElseThrow();
+        var race = Executors.newFixedThreadPool(2);
+        var raceReady = new CountDownLatch(2);
+        var raceStart = new CountDownLatch(1);
+        try {
+            var cancellation = race.submit(() -> {
+                raceReady.countDown();
+                assertTrue(raceStart.await(5, TimeUnit.SECONDS));
+                return changeStatus(current, doctor, "CANCELLED").andReturn().getResponse().getStatus();
+            });
+            var booking = race.submit(() -> bookAtBarrier(first, body, raceReady, raceStart));
+            assertTrue(raceReady.await(5, TimeUnit.SECONDS));
+            raceStart.countDown();
+            assertEquals(200, cancellation.get(15, TimeUnit.SECONDS));
+            int bookingStatus = booking.get(15, TimeUnit.SECONDS);
+            assertTrue(bookingStatus == 200 || bookingStatus == 409);
+            if (bookingStatus == 409) {
+                assertTrue(slots.findById(slot.getId()).orElseThrow().getIsAvailable());
+                mvc.perform(auth(post("/api/appointments").contentType("application/json").content(body), first))
+                        .andExpect(status().isOk());
+            }
+            assertEquals(1L, appointments.findByDoctorId(doctor.getId()).stream()
+                    .filter(appointment -> appointment.getAvailabilitySlot() != null).count());
+            assertFalse(slots.findById(slot.getId()).orElseThrow().getIsAvailable());
+        } finally {
+            race.shutdownNow();
+        }
         for (String terminal : List.of("COMPLETED", "NO_SHOW")) {
             LocalDateTime past = LocalDateTime.now().minusDays(1);
             AvailabilitySlot elapsed = slots.save(AvailabilitySlot.builder().doctor(doctor).hospital(hospital)
@@ -129,6 +160,76 @@ class SchedulingUploadIntegrationTest {
                     .status(com.project.mindful.enums.AppointmentStatus.CONFIRMED).build());
             changeStatus(confirmed, doctor, terminal).andExpect(status().isOk());
         }
+    }
+
+    @Test
+    void mysqlDeadlockUsesGenericRetryResponseAndLeavesSlotUnchanged() throws Exception {
+        User doctor = user(Role.DOCTOR);
+        User patient = user(Role.USER);
+        Hospital hospital = hospitals.save(Hospital.builder().name(UUID.randomUUID().toString()).address("Synthetic").build());
+        affiliations.save(DoctorHospital.builder().doctor(doctor).hospital(hospital).build());
+        LocalDateTime start = LocalDateTime.now().plusDays(2).withNano(0);
+        AvailabilitySlot slot = slots.save(AvailabilitySlot.builder().doctor(doctor).hospital(hospital)
+                .startTime(start).endTime(start.plusHours(1)).build());
+        String body = json.writeValueAsString(Map.of("doctorId", doctor.getId(), "hospitalId", hospital.getId(),
+                "availabilitySlotId", slot.getId()));
+        var isolation = new org.springframework.transaction.support.DefaultTransactionDefinition();
+        isolation.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
+        var transaction = transactionManager.getTransaction(isolation);
+        var worker = Executors.newSingleThreadExecutor();
+        var doctorLocked = new CountDownLatch(1);
+        java.util.concurrent.Future<Boolean> competitor;
+        try {
+            new org.springframework.jdbc.core.JdbcTemplate(dataSource).queryForObject(
+                    "select id from availability_slots where id = ? for update", Long.class, slot.getId());
+            competitor = worker.submit(() -> {
+                try (var connection = dataSource.getConnection()) {
+                    connection.setAutoCommit(false);
+                    try (var update = connection.prepareStatement("update users set updated_at = NOW(6) where id = ?")) {
+                        update.setLong(1, doctor.getId());
+                        update.executeUpdate();
+                        // Give this transaction a higher rollback cost than the booking transaction.
+                        update.setLong(1, patient.getId());
+                        update.executeUpdate();
+                        doctorLocked.countDown();
+                        try (var lock = connection.prepareStatement("select id from availability_slots where id = ? for update")) {
+                            lock.setLong(1, slot.getId());
+                            lock.executeQuery().close();
+                        }
+                    } finally {
+                        connection.rollback();
+                    }
+                    return true;
+                }
+            });
+            assertTrue(doctorLocked.await(5, TimeUnit.SECONDS));
+            mvc.perform(auth(post("/api/appointments").contentType("application/json").content(body), patient))
+                    .andExpect(status().isServiceUnavailable()).andExpect(header().string("Retry-After", "1"))
+                    .andExpect(content().string(""));
+        } finally {
+            transactionManager.rollback(transaction);
+            worker.shutdown();
+        }
+        assertTrue(competitor.get(5, TimeUnit.SECONDS));
+        assertTrue(appointments.findByDoctorId(doctor.getId()).isEmpty());
+        assertTrue(slots.findById(slot.getId()).orElseThrow().getIsAvailable());
+    }
+
+    @Test
+    void servletRejectsOversizedMultipartBeforeWriting() throws Exception {
+        User caller = user(Role.USER);
+        long before = posts.count();
+        byte[] body = ("--test-boundary\r\nContent-Disposition: form-data; name=\"image\"; filename=\"image.png\""
+                + "\r\nContent-Type: image/png\r\n\r\n" + "a".repeat(270000)
+                + "\r\n--test-boundary--\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:" + port + "/api/posts"))
+                .header("Authorization", "Bearer " + jwt.generateToken(caller))
+                .header("Content-Type", "multipart/form-data; boundary=test-boundary")
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofByteArray(body)).build();
+        var response = java.net.http.HttpClient.newHttpClient().send(request,
+                java.net.http.HttpResponse.BodyHandlers.discarding());
+        assertEquals(413, response.statusCode());
+        assertEquals(before, posts.count());
     }
 
     @Test
@@ -185,6 +286,17 @@ class SchedulingUploadIntegrationTest {
             try (var managed = Files.list(storage.resolve("community"))) {
                 assertEquals(1, managed.count());
             }
+            mvc.perform(auth(post("/api/communities/{id}/join", community.getId()), outsider)).andExpect(status().isOk());
+            mvc.perform(auth(get(url), outsider)).andExpect(status().isOk());
+            mvc.perform(auth(delete("/api/communities/{id}/members/{member}", community.getId(), outsider.getId()),
+                    creator)).andExpect(status().isOk());
+            mvc.perform(auth(get(url), outsider)).andExpect(status().isForbidden());
+
+            Post shared = posts.save(Post.builder().community(community).author(creator).title("Shared")
+                    .body("Synthetic historical reference").imageUrl(url).build());
+            mvc.perform(auth(multipart(org.springframework.http.HttpMethod.PUT, "/api/posts/{id}", shared.getId())
+                    .file(dto).file(image), creator)).andExpect(status().isOk());
+            assertTrue(Files.exists(original));
             mvc.perform(auth(multipart(org.springframework.http.HttpMethod.PUT, "/api/posts/{id}", id)
                     .file(dto).file(image), creator)).andExpect(status().isOk());
             assertFalse(Files.exists(storage.resolve(url.substring("/uploads/".length()))));

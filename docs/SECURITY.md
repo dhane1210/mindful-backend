@@ -8,7 +8,7 @@ Track security separately from package migration. Findings need source evidence,
 - Review registration roles, startup admin provisioning, JWT signing and validation, and committed credentials. Store local credentials outside Git.
 - Trace sensitive inputs through persistence and Flask. Keep patient identifiers, request bodies, and tokens out of metrics and traces. Limit future management endpoints to local or internal access.
 
-These are review targets. The authorization and runtime evidence is still pending. Use the actual filter chain with synthetic users and records.
+Use the actual filter chain with synthetic users and records. The incremental verification results and remaining release work are recorded below.
 
 ## Public release
 
@@ -78,3 +78,30 @@ Booking, patient history, and private doctor scheduling require bearer authentic
 Post image writes require community access, and replacements require the post author. JPEG and PNG are decoded, bounded, and re-encoded. Configure the storage root with `mindful.upload.root`, the exact approved legacy public filenames with `mindful.upload.public-names`, and the limits with `mindful.upload.input-bytes`, `request-bytes`, `output-bytes`, `max-dimension`, and `max-pixels` under that same prefix. Unapproved legacy files require a verifiable live post association and community access.
 
 React should fetch private images with the Authorization bearer header, check the HTTP status, and use an object URL created from the returned blob as the image source. Revoke the object URL on replacement or unmount. Keep JWTs out of URLs. Approved public URLs can still be used directly in an image element.
+
+## Task 2.5 frontend contract
+
+- Comment reads and writes require a bearer token and current access to the post's community. Comment and reaction writes derive the actor from the bearer token. Comment and reaction deletion and blog deletion require ownership. A reply cannot link a comment hierarchy across posts.
+- Reaction statistics for live public targets remain public. The optional legacy `userId` query parameter is ignored. The server returns `userReaction` only for the authenticated caller with community access. Individual reaction list routes require community access and contain only the caller's reaction.
+- Display-name fields use the stored display name instead of the login email. Anonymous post and blog responses omit the author ID.
+- Public meeting discovery returns the numeric meeting and community IDs, schedule, and active status. It excludes the join key, host details, attendee data, and free-text fields that can contain links or credentials. Authorized community members or hosts can fetch full discovery details, and existing current attendees retain authorized detail and roster access. Direct detail requires authentication and a verified relationship. Joining via the backend requires current community access or host status.
+- The Flask client limits responses to 16 KiB by default, configurable via `NLP_SERVICE_MAX_RESPONSE_BYTES`. It reads at most the limit plus a single overflow byte before JSON parsing, including for chunked responses. Oversized responses and upstream errors return generic `502` responses.
+
+### Release blockers and deferred verification
+
+Historical application configuration contains literal datasource credentials and JWT signing values, and historical bootstrap code contains a literal administrator password expression. Treat these values as compromised. Before public release, rotate or revoke affected database credentials and JWT keys, invalidate old tokens, and retire or secure the old administrator identity. If NLP results still depend on the old JWT key, resolve access to those results through the approved provenance review before rotation. Review other environments for reuse. Coordinate a separately approved history cleanup with repository administrators, including affected refs, forks, clones, mirrors, caches, and archived logs. Cleanup cannot revoke a copied credential. This task leaves Git history intact.
+
+- **React:** Verify private-image fetching and blob URL cleanup, the meeting summary/detail split, and caller-specific reaction state. Deploy only reviewed public image filenames.
+- **Python:** Verify real model labels and tokenizer limits, transport security, and downstream retention and logging. The regression suite uses a stub.
+- **Socket.IO and WebRTC:** Independently verify room admission, event and signaling authorization, and post-removal revocation before exposing the transports.
+- **Legacy scheduling data:** Check imported cancelled appointments with a retained slot reference before exposing their capacity. The unique reference can still block rebooking. A cleanup requires separate data review.
+- **Release gate:** Dependency parity establishes compatibility with the original baseline. Review current dependency advisories before public release under the existing release gate.
+
+
+### Task 2.5 verification
+
+The original baseline at `0f993d6` passed 30 tests. The complete Task 2.5 suite passed 56 tests against the 52-test Task 2.4 regression baseline, with zero failures, errors, or skips. Verification used Java 17, disposable MySQL 8.0.44, temporary image storage, a loopback Flask stub, and the production security filter chain.
+
+The suite verified principal and community checks for comments and reactions, ownership before deletion, public meeting redaction, bounded chunked Flask responses, real HTTP multipart rejection, and private image access and replacement. It induced both an InnoDB deadlock and a lock timeout and verified a generic retry response with unchanged reservation state. Concurrent booking, cancellation followed by rebooking, and cancellation racing with booking are covered.
+
+The original and final normalized schema-only dumps matched across all 18 tables after excluding auto-increment counters. Resolved Maven dependency trees and the dependency manifest matched the original baseline.

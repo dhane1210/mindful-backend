@@ -9,5 +9,5 @@ public interface BlogService {
     List<BlogDto> getBlogsByUser(Long userId);
     List<BlogDto> getBlogsByCommunity(Long communityId);
     BlogDto getBlogById(Long id);
-    void deleteBlog(Long id);
+    void deleteBlog(Long id, Long callerId);
 }

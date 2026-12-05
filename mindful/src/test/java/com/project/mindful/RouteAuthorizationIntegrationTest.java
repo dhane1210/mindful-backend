@@ -30,6 +30,11 @@ class RouteAuthorizationIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private TransactionTemplate transactions;
     @Autowired private UserRepository users;
+    @Autowired private PostRepository posts;
+    @Autowired private BlogRepository blogs;
+    @Autowired private CommentRepository comments;
+    @Autowired private ReactionRepository reactions;
+    @Autowired private com.fasterxml.jackson.databind.ObjectMapper json;
     @Autowired private HospitalRepository hospitals;
     @Autowired private DoctorProfileRepository profiles;
     @Autowired private DoctorBadgeHistoryRepository badges;
@@ -168,6 +173,103 @@ class RouteAuthorizationIntegrationTest {
         attendees.save(attendance);
         mvc.perform(get(path, meeting.getId()).header("Authorization", bearer(participant)))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void discussionWritesRequireMembershipAndOwnershipAndPublicStatsStayAggregate() throws Exception {
+        User owner = user(Role.USER, UserStatus.ACTIVE);
+        User author = user(Role.USER, UserStatus.ACTIVE);
+        User outsider = user(Role.USER, UserStatus.ACTIVE);
+        Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
+                .createdBy(owner).build());
+        mvc.perform(post("/api/communities/{id}/join", community.getId())
+                .header("Authorization", bearer(author))).andExpect(status().isOk());
+        Post target = posts.save(Post.builder().community(community).author(owner).title("Synthetic")
+                .body("Synthetic").anonymous(true).build());
+        mvc.perform(get("/api/posts/{id}", target.getId())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.authorId").doesNotExist());
+        String comment = json.writeValueAsString(java.util.Map.of("postId", target.getId(),
+                "authorId", owner.getId(), "body", "Synthetic comment"));
+        long commentCount = comments.count();
+        mvc.perform(post("/api/comments").contentType(MediaType.APPLICATION_JSON).content(comment))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/comments").header("Authorization", bearer(outsider))
+                .contentType(MediaType.APPLICATION_JSON).content(comment)).andExpect(status().isForbidden());
+        assertEquals(commentCount, comments.count());
+        long commentId = json.readTree(mvc.perform(post("/api/comments").header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON).content(comment)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.authorId").value(author.getId()))
+                .andExpect(jsonPath("$.authorName").value(author.getDisplayUsername()))
+                .andReturn().getResponse().getContentAsString()).path("id").asLong();
+        mvc.perform(delete("/api/comments/{id}", commentId).header("Authorization", bearer(owner)))
+                .andExpect(status().isForbidden());
+        assertFalse(comments.findById(commentId).orElseThrow().getIsDeleted());
+        mvc.perform(get("/api/comments/{id}", commentId).header("Authorization", bearer(outsider)))
+                .andExpect(status().isForbidden());
+
+        String reaction = json.writeValueAsString(java.util.Map.of("postId", target.getId(),
+                "userId", owner.getId(), "type", "LIKE"));
+        long reactionCount = reactions.count();
+        mvc.perform(post("/api/reactions").header("Authorization", bearer(outsider))
+                .contentType(MediaType.APPLICATION_JSON).content(reaction)).andExpect(status().isForbidden());
+        assertEquals(reactionCount, reactions.count());
+        long reactionId = json.readTree(mvc.perform(post("/api/reactions").header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON).content(reaction)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(author.getId()))
+                .andExpect(jsonPath("$.userName").value(author.getDisplayUsername()))
+                .andReturn().getResponse().getContentAsString()).path("id").asLong();
+        mvc.perform(delete("/api/reactions/{id}", reactionId).header("Authorization", bearer(owner)))
+                .andExpect(status().isForbidden());
+        assertTrue(reactions.existsById(reactionId));
+        String stats = "/api/reactions/post/" + target.getId() + "/stats";
+        mvc.perform(get(stats).param("userId", author.getId().toString())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalReactions").value(1)).andExpect(jsonPath("$.userReaction").doesNotExist());
+        mvc.perform(get(stats).header("Authorization", bearer(owner)).param("userId", author.getId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.userReaction").doesNotExist());
+        mvc.perform(get(stats).header("Authorization", bearer(author)).param("userId", owner.getId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.userReaction").value("LIKE"));
+        mvc.perform(delete("/api/communities/{id}/members/{member}", community.getId(), author.getId())
+                .header("Authorization", bearer(owner))).andExpect(status().isOk());
+        mvc.perform(get("/api/reactions/post/{id}", target.getId()).header("Authorization", bearer(author)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/comments/{id}", commentId).header("Authorization", bearer(author)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void publicMeetingDiscoveryOmitsTransportAndParticipantInformationAndBlogDeletionIsOwnerOnly() throws Exception {
+        User host = user(Role.USER, UserStatus.ACTIVE);
+        User outsider = user(Role.USER, UserStatus.ACTIVE);
+        Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
+                .createdBy(host).build());
+        Meeting meeting = meetings.save(Meeting.builder().community(community).host(host)
+                .title("https://example.test/private-link").description("synthetic meeting credential")
+                .startTime(Instant.now()).endTime(Instant.now().plusSeconds(300))
+                .meetingId(UUID.randomUUID().toString()).build());
+        attendees.save(MeetingAttendee.builder().meeting(meeting).user(host).build());
+        mvc.perform(get("/api/meetings/community/{id}", community.getId())).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(meeting.getId()))
+                .andExpect(jsonPath("$[0].meetingId").doesNotExist())
+                .andExpect(jsonPath("$[0].title").doesNotExist())
+                .andExpect(jsonPath("$[0].description").doesNotExist())
+                .andExpect(jsonPath("$[0].hostId").doesNotExist())
+                .andExpect(jsonPath("$[0].attendeeCount").doesNotExist());
+        mvc.perform(get("/api/meetings/{key}", meeting.getMeetingId())).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/meetings/{key}", meeting.getMeetingId()).header("Authorization", bearer(outsider)))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/meetings/{id}/join", meeting.getId()).header("Authorization", bearer(outsider)))
+                .andExpect(status().isForbidden());
+        assertTrue(attendees.findByMeetingIdAndUserId(meeting.getId(), outsider.getId()).isEmpty());
+        mvc.perform(get("/api/meetings/community/{id}", community.getId()).header("Authorization", bearer(host)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].meetingId").value(meeting.getMeetingId()));
+
+        Blog blog = blogs.save(Blog.builder().author(host).title("Synthetic").content("Synthetic").build());
+        mvc.perform(delete("/api/blogs/{id}", blog.getId()).header("Authorization", bearer(outsider)))
+                .andExpect(status().isForbidden());
+        assertTrue(blogs.existsById(blog.getId()));
+        mvc.perform(delete("/api/blogs/{id}", blog.getId()).header("Authorization", bearer(host)))
+                .andExpect(status().isNoContent());
+        assertFalse(blogs.existsById(blog.getId()));
     }
 
     private User doctor(UserStatus status) {

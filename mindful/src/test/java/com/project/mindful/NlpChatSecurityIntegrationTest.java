@@ -230,6 +230,8 @@ class NlpChatSecurityIntegrationTest {
         List<StubResponse> invalid = List.of(
                 new StubResponse(200, "", 0),
                 new StubResponse(200, "{" + responseMarker, 0),
+                new StubResponse(200, " ".repeat(16384) + VALID_PREDICTION, 0),
+                new StubResponse(500, " ".repeat(16384) + responseMarker, 0),
                 new StubResponse(200, "[]", 0),
                 new StubResponse(200, "{\"prediction\":\"synthetic-label\"}", 0),
                 new StubResponse(200, "{\"prediction\":42,\"confidence\":0.1}", 0),
@@ -396,7 +398,7 @@ class NlpChatSecurityIntegrationTest {
                     }
                     byte[] body = response.body().getBytes(StandardCharsets.UTF_8);
                     exchange.getResponseHeaders().set("Content-Type", "application/json");
-                    exchange.sendResponseHeaders(response.status(), body.length);
+                    exchange.sendResponseHeaders(response.status(), body.length > 16384 ? 0 : body.length);
                     exchange.getResponseBody().write(body);
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();

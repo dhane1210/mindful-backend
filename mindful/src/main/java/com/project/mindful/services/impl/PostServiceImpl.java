@@ -57,8 +57,9 @@ public class PostServiceImpl implements PostService {
 
         if (savedPost.isAnonymous()) {
             responseDto.setAuthorName("Anonymous");
+            responseDto.setAuthorId(null);
         } else {
-            responseDto.setAuthorName(author.getUsername());
+            responseDto.setAuthorName(author.getDisplayUsername());
         }
 
         return responseDto;
@@ -71,9 +72,10 @@ public class PostServiceImpl implements PostService {
                     PostDto dto = modelMapper.map(post, PostDto.class);
                     if (post.isAnonymous()) {
                         dto.setAuthorName("Anonymous");
+                        dto.setAuthorId(null);
                     } else {
                         if (post.getAuthor() != null) {
-                            dto.setAuthorName(post.getAuthor().getUsername());
+                            dto.setAuthorName(post.getAuthor().getDisplayUsername());
                         } else {
                             dto.setAuthorName("Unknown User");
                         }
@@ -90,9 +92,10 @@ public class PostServiceImpl implements PostService {
                     PostDto dto = modelMapper.map(post, PostDto.class);
                     if (post.isAnonymous()) {
                         dto.setAuthorName("Anonymous");
+                        dto.setAuthorId(null);
                     } else {
                         if (post.getAuthor() != null) {
-                            dto.setAuthorName(post.getAuthor().getUsername());
+                            dto.setAuthorName(post.getAuthor().getDisplayUsername());
                         } else {
                             dto.setAuthorName("Unknown User");
                         }
@@ -131,8 +134,9 @@ public class PostServiceImpl implements PostService {
 
         if (updatedPost.isAnonymous()) {
             responseDto.setAuthorName("Anonymous");
+            responseDto.setAuthorId(null);
         } else {
-            responseDto.setAuthorName(updatedPost.getAuthor().getUsername());
+            responseDto.setAuthorName(updatedPost.getAuthor().getDisplayUsername());
         }
 
         return responseDto;
