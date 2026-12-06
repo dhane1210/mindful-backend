@@ -27,13 +27,14 @@ class ModuleArchitectureTest {
         assertThat(modules.getModuleByName("scheduling")).isPresent();
         assertThat(modules.getModuleByName("community")).isPresent();
         assertThat(modules.getModuleByName("assessments")).isPresent();
-        assertThat(modules.stream().count()).isEqualTo(4);
+        assertThat(modules.getModuleByName("analysis")).isPresent();
+        assertThat(modules.stream().count()).isEqualTo(5);
         modules.verify();
 
         var applicationClasses = new ClassFileImporter()
                 .withImportOption(new ImportOption.DoNotIncludeTests())
                 .importPackages("com.project.mindful");
-        for (String module : List.of("community", "assessments")) {
+        for (String module : List.of("community", "assessments", "analysis")) {
             String basePackage = "com.project.mindful." + module;
             assertThat(applicationClasses.stream()
                     .filter(type -> !type.getPackageName().equals(basePackage)

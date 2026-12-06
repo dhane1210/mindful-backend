@@ -30,12 +30,10 @@ import com.project.mindful.assessments.internal.repositories.QuizResultRepositor
 import com.project.mindful.accounts.internal.enums.BadgeTier;
 import com.project.mindful.accounts.internal.enums.Role;
 import com.project.mindful.accounts.internal.enums.UserStatus;
-import com.project.mindful.models.*;
 import com.project.mindful.scheduling.internal.models.AvailabilitySlot;
 import com.project.mindful.scheduling.internal.models.Hospital;
 import com.project.mindful.accounts.internal.models.User;
 import com.project.mindful.accounts.internal.models.DoctorProfile;
-import com.project.mindful.repositories.*;
 import com.project.mindful.scheduling.internal.repositories.AvailabilitySlotRepository;
 import com.project.mindful.scheduling.internal.repositories.HospitalRepository;
 import com.project.mindful.accounts.internal.repositories.UserRepository;

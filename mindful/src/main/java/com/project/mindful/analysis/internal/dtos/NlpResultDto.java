@@ -1,10 +1,10 @@
-package com.project.mindful.dtos;
+package com.project.mindful.analysis.internal.dtos;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import com.project.mindful.models.NlpResult;
+import com.project.mindful.analysis.internal.models.NlpResult;
 
 import java.time.Instant;
 

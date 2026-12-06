@@ -1,5 +1,9 @@
 package com.project.mindful;
 
+import com.project.mindful.analysis.AnalysisQueries;
+import com.project.mindful.analysis.internal.models.NlpResult;
+import com.project.mindful.analysis.internal.repositories.NlpResultRepository;
+
 import com.project.mindful.community.internal.chat.ChatMessageRepository;
 
 import com.project.mindful.community.internal.chat.ChatMessage;
@@ -21,9 +25,7 @@ import com.project.mindful.community.internal.membership.Community;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.project.mindful.accounts.internal.enums.Role;
 import com.project.mindful.accounts.internal.enums.UserStatus;
-import com.project.mindful.models.*;
 import com.project.mindful.accounts.internal.models.User;
-import com.project.mindful.repositories.*;
 import com.project.mindful.accounts.internal.repositories.UserRepository;
 import com.project.mindful.accounts.internal.services.JwtService;
 import com.sun.net.httpserver.HttpServer;
@@ -88,6 +90,7 @@ class NlpChatSecurityIT {
     @Autowired private PostRepository posts;
     @Autowired private BlogRepository blogs;
     @Autowired private NlpResultRepository results;
+    @Autowired private AnalysisQueries analysisQueries;
     @Autowired private ChatMessageRepository messages;
     @Autowired private JwtService jwt;
 
@@ -123,7 +126,7 @@ class NlpChatSecurityIT {
         join(community, member);
         Post source = savePost(owner, community, "Synthetic persisted post", false);
         NlpResult legacy = results.save(NlpResult.builder().sourceId(source.getId())
-                .contentType(NlpResult.ContentType.POST).user(owner).communityId(community.getId())
+                .contentType(NlpResult.ContentType.POST).userId(owner.getId()).communityId(community.getId())
                 .analyzedText(source.getBody()).prediction("synthetic-label").confidenceScore(0.625).build());
 
         String body = analyze(owner, Map.of("sourceId", source.getId(), "userId", member.getId(),
@@ -159,10 +162,21 @@ class NlpChatSecurityIT {
         assertEquals(1, CALLS.get());
         assertTrue(results.existsById(legacy.getId()));
 
+        Post memberSource = savePost(member, community, "Another member's persisted post", false);
+        analyze(member, Map.of("sourceId", memberSource.getId())).andExpect(status().isOk());
+        assertEquals(List.of(resultId), analysisQueries.summaries(owner::getEmail).stream()
+                .map(AnalysisQueries.Summary::id).toList());
+        assertEquals(new AnalysisQueries.CommunityAggregate(1, Map.of("synthetic-label", 1L)),
+                analysisQueries.communityAggregate(owner::getEmail, community.getId()));
+
         NlpResult tampered = results.findById(resultId).orElseThrow();
-        tampered.setUser(member);
+        tampered.setUserId(member.getId());
         results.save(tampered);
         mvc.perform(auth(get("/api/nlp/{id}", resultId), member)).andExpect(status().isNotFound());
+        assertTrue(analysisQueries.summaries(owner::getEmail).isEmpty());
+        assertEquals(1, analysisQueries.summaries(member::getEmail).size());
+        assertEquals(new AnalysisQueries.CommunityAggregate(1, Map.of("synthetic-label", 1L)),
+                analysisQueries.communityAggregate(member::getEmail, community.getId()));
     }
 
     @Test

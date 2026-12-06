@@ -1,10 +1,9 @@
-package com.project.mindful.controllers;
+package com.project.mindful.analysis.internal.controllers;
 
-import com.project.mindful.dtos.AnalyzeRequest;
-import com.project.mindful.dtos.NlpResultDto;
-import com.project.mindful.accounts.internal.models.User;
-import com.project.mindful.accounts.internal.repositories.UserRepository;
-import com.project.mindful.services.NlpService;
+import com.project.mindful.analysis.internal.dtos.AnalyzeRequest;
+import com.project.mindful.analysis.internal.dtos.NlpResultDto;
+import com.project.mindful.accounts.RequestAccount;
+import com.project.mindful.analysis.internal.services.NlpService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -18,35 +17,38 @@ import java.util.List;
 @RequiredArgsConstructor
 public class NlpController {
     private final NlpService nlpService;
-    private final UserRepository userRepository;
+    private final RequestAccount requestAccount;
 
     @PostMapping("/analyze")
     public NlpResultDto analyzeText(@RequestBody AnalyzeRequest request, Principal principal) {
-        return nlpService.analyzeText(request, caller(principal));
+        return nlpService.analyzeText(request, callerId(principal));
     }
 
     @GetMapping("/user/{userId}")
     public List<NlpResultDto> getResultsByUser(@PathVariable Long userId, Principal principal) {
-        return nlpService.getResultsByUser(userId, caller(principal).getId());
+        return nlpService.getResultsByUser(userId, callerId(principal));
     }
 
     @GetMapping("/community/{communityId}")
     public List<NlpResultDto> getResultsByCommunity(@PathVariable Long communityId, Principal principal) {
-        return nlpService.getResultsByCommunity(communityId, caller(principal).getId());
+        return nlpService.getResultsByCommunity(communityId, callerId(principal));
     }
 
     @GetMapping("/prediction/{prediction}")
     public List<NlpResultDto> getResultsByPrediction(@PathVariable String prediction, Principal principal) {
-        return nlpService.getResultsByPrediction(prediction, caller(principal).getId());
+        return nlpService.getResultsByPrediction(prediction, callerId(principal));
     }
 
     @GetMapping("/{id}")
     public NlpResultDto getResultById(@PathVariable Long id, Principal principal) {
-        return nlpService.getResultById(id, caller(principal).getId());
+        return nlpService.getResultById(id, callerId(principal));
     }
 
-    private User caller(Principal principal) {
-        return userRepository.findByEmail(principal.getName())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+    private long callerId(Principal principal) {
+        Long id = requestAccount.id(principal);
+        if (id == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        return id;
     }
 }

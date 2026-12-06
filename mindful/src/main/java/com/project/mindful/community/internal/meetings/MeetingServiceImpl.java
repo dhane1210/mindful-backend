@@ -4,7 +4,6 @@ import com.project.mindful.accounts.AccountLookup.Account;
 import com.project.mindful.community.internal.membership.Community;
 
 import com.project.mindful.community.internal.membership.RosterUserDto;
-import com.project.mindful.models.*;
 import com.project.mindful.community.internal.membership.CommunityRepository;
 import com.project.mindful.accounts.AccountLookup;
 import lombok.RequiredArgsConstructor;

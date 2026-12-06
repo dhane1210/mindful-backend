@@ -1,6 +1,6 @@
-package com.project.mindful.repositories;
+package com.project.mindful.analysis.internal.repositories;
 
-import com.project.mindful.models.NlpResult;
+import com.project.mindful.analysis.internal.models.NlpResult;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

@@ -1,7 +1,4 @@
-package com.project.mindful.models;
-
-
-import com.project.mindful.accounts.internal.models.User;
+package com.project.mindful.analysis.internal.models;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -29,9 +26,8 @@ public class NlpResult {
     @Column(nullable = false, length = 20)
     private ContentType contentType;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id")
-    private User user;
+    @Column(name = "user_id")
+    private Long userId;
 
     @Column(name = "community_id")
     private Long communityId;

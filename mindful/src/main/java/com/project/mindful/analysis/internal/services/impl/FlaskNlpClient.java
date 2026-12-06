@@ -1,4 +1,4 @@
-package com.project.mindful.services.impl;
+package com.project.mindful.analysis.internal.services.impl;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;

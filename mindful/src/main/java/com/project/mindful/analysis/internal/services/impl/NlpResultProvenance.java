@@ -1,6 +1,6 @@
-package com.project.mindful.services.impl;
+package com.project.mindful.analysis.internal.services.impl;
 
-import com.project.mindful.models.NlpResult;
+import com.project.mindful.analysis.internal.models.NlpResult;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 @Component
-class NlpResultProvenance {
+public class NlpResultProvenance {
     private static final Pattern STORED_PREDICTION = Pattern.compile("v1:([^:]{1,100}):([0-9a-f]{64})");
 
     private final SecretKeySpec key;
@@ -30,9 +30,9 @@ class NlpResultProvenance {
         return "v1:" + label + ":" + HexFormat.of().formatHex(signature(result, label));
     }
 
-    Optional<String> verifiedLabel(NlpResult result) {
+    public Optional<String> verifiedLabel(NlpResult result) {
         var stored = STORED_PREDICTION.matcher(result.getPrediction());
-        if (!stored.matches() || result.getUser() == null) {
+        if (!stored.matches() || result.getUserId() == null) {
             return Optional.empty();
         }
         String label = stored.group(1);
@@ -44,7 +44,7 @@ class NlpResultProvenance {
     private byte[] signature(NlpResult result, String label) {
         Long communityId = result.getCommunityId();
         // The text is last so its contents cannot shift the signed metadata fields.
-        String payload = String.join("\n", "mindful-nlp-result-v1", result.getUser().getId().toString(),
+        String payload = String.join("\n", "mindful-nlp-result-v1", result.getUserId().toString(),
                 result.getSourceId().toString(), result.getContentType().name(), String.valueOf(communityId),
                 result.getConfidenceScore().toString(), label, result.getAnalyzedText());
         try {

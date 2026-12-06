@@ -1,14 +1,13 @@
-package com.project.mindful.services.impl;
+package com.project.mindful.analysis.internal.services.impl;
 
-import com.project.mindful.dtos.AnalyzeRequest;
-import com.project.mindful.dtos.NlpResultDto;
-import com.project.mindful.models.NlpResult;
-import com.project.mindful.accounts.internal.models.User;
-import com.project.mindful.repositories.NlpResultRepository;
+import com.project.mindful.analysis.internal.dtos.AnalyzeRequest;
+import com.project.mindful.analysis.internal.dtos.NlpResultDto;
+import com.project.mindful.analysis.internal.models.NlpResult;
+import com.project.mindful.analysis.internal.repositories.NlpResultRepository;
 import com.project.mindful.community.CommunityQueries;
 import com.project.mindful.community.CommunityContent;
 import com.project.mindful.community.CommunityContent.Source;
-import com.project.mindful.services.NlpService;
+import com.project.mindful.analysis.internal.services.NlpService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -28,7 +27,7 @@ public class NlpServiceImpl implements NlpService {
     private final NlpResultProvenance provenance;
 
     @Override
-    public NlpResultDto analyzeText(AnalyzeRequest request, User caller) {
+    public NlpResultDto analyzeText(AnalyzeRequest request, long callerId) {
         if (request.sourceId() == null || request.sourceId() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
@@ -40,9 +39,9 @@ public class NlpServiceImpl implements NlpService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         };
         Long communityId = source.communityId();
-        if (source.authorId() == null || !caller.getId().equals(source.authorId())
+        if (source.authorId() == null || callerId != source.authorId()
                 || (request.communityId() != null && !Objects.equals(request.communityId(), communityId))
-                || (communityId != null && !communityAccess.permits(communityId, caller.getId()))) {
+                || (communityId != null && !communityAccess.permits(communityId, callerId))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
 
@@ -50,7 +49,7 @@ public class NlpServiceImpl implements NlpService {
         NlpResult result = NlpResult.builder()
                 .sourceId(request.sourceId())
                 .contentType(type)
-                .user(caller)
+                .userId(callerId)
                 .communityId(communityId)
                 .analyzedText(source.text())
                 .confidenceScore(prediction.confidence())
@@ -100,7 +99,7 @@ public class NlpServiceImpl implements NlpService {
                 .id(result.getId())
                 .sourceId(result.getSourceId())
                 .contentType(result.getContentType())
-                .userId(result.getUser().getId())
+                .userId(result.getUserId())
                 .communityId(result.getCommunityId())
                 .analyzedText(result.getAnalyzedText())
                 .prediction(prediction)
