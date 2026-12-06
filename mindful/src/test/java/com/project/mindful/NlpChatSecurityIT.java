@@ -1,5 +1,23 @@
 package com.project.mindful;
 
+import com.project.mindful.community.internal.chat.ChatMessageRepository;
+
+import com.project.mindful.community.internal.chat.ChatMessage;
+
+import com.project.mindful.community.internal.discussion.BlogRepository;
+
+import com.project.mindful.community.internal.discussion.PostRepository;
+
+import com.project.mindful.community.internal.discussion.Blog;
+
+import com.project.mindful.community.internal.discussion.Post;
+
+import com.project.mindful.community.internal.membership.CommunityMemberRepository;
+
+import com.project.mindful.community.internal.membership.CommunityRepository;
+
+import com.project.mindful.community.internal.membership.Community;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.project.mindful.accounts.internal.enums.Role;
 import com.project.mindful.accounts.internal.enums.UserStatus;
@@ -105,7 +123,7 @@ class NlpChatSecurityIT {
         join(community, member);
         Post source = savePost(owner, community, "Synthetic persisted post", false);
         NlpResult legacy = results.save(NlpResult.builder().sourceId(source.getId())
-                .contentType(NlpResult.ContentType.POST).user(owner).community(community)
+                .contentType(NlpResult.ContentType.POST).user(owner).communityId(community.getId())
                 .analyzedText(source.getBody()).prediction("synthetic-label").confidenceScore(0.625).build());
 
         String body = analyze(owner, Map.of("sourceId", source.getId(), "userId", member.getId(),
@@ -302,7 +320,7 @@ class NlpChatSecurityIT {
 
         mvc.perform(auth(delete("/api/communities/{id}/members/{member}", community.getId(), member.getId()), creator))
                 .andExpect(status().isOk());
-        assertFalse(members.existsByCommunityIdAndUserId(community.getId(), member.getId()));
+        assertFalse(members.existsById_CommunityIdAndId_UserId(community.getId(), member.getId()));
         mvc.perform(auth(get("/api/chat/room/{room}", room), member)).andExpect(status().isForbidden());
         mvc.perform(auth(get("/api/chat/community/{id}", community.getId()), member)).andExpect(status().isForbidden());
         mvc.perform(auth(get("/api/chat/user/{id}", member.getId()), member))
@@ -357,7 +375,7 @@ class NlpChatSecurityIT {
     }
 
     private Community community(User creator) {
-        return communities.save(Community.builder().name(UUID.randomUUID().toString()).createdBy(creator).build());
+        return communities.save(Community.builder().name(UUID.randomUUID().toString()).createdById(creator.getId()).build());
     }
 
     private void join(Community community, User user) throws Exception {
@@ -365,12 +383,12 @@ class NlpChatSecurityIT {
     }
 
     private Post savePost(User author, Community community, String body, boolean deleted) {
-        return posts.save(Post.builder().title("Synthetic post").author(author).community(community)
+        return posts.save(Post.builder().title("Synthetic post").authorId(author.getId()).community(community)
                 .body(body).isDeleted(deleted).build());
     }
 
     private Blog blog(User author, Community community, String content) {
-        return blogs.save(Blog.builder().title("Synthetic blog").author(author).community(community)
+        return blogs.save(Blog.builder().title("Synthetic blog").authorId(author.getId()).community(community)
                 .content(content).build());
     }
 

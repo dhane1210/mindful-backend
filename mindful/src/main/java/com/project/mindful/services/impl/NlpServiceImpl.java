@@ -2,13 +2,12 @@ package com.project.mindful.services.impl;
 
 import com.project.mindful.dtos.AnalyzeRequest;
 import com.project.mindful.dtos.NlpResultDto;
-import com.project.mindful.models.Community;
 import com.project.mindful.models.NlpResult;
 import com.project.mindful.accounts.internal.models.User;
-import com.project.mindful.repositories.BlogRepository;
 import com.project.mindful.repositories.NlpResultRepository;
-import com.project.mindful.repositories.PostRepository;
-import com.project.mindful.services.CommunityAccess;
+import com.project.mindful.community.CommunityQueries;
+import com.project.mindful.community.CommunityContent;
+import com.project.mindful.community.CommunityContent.Source;
 import com.project.mindful.services.NlpService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -23,9 +22,8 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class NlpServiceImpl implements NlpService {
     private final NlpResultRepository nlpResultRepository;
-    private final PostRepository postRepository;
-    private final BlogRepository blogRepository;
-    private final CommunityAccess communityAccess;
+    private final CommunityContent content;
+    private final CommunityQueries communityAccess;
     private final FlaskNlpClient flask;
     private final NlpResultProvenance provenance;
 
@@ -36,16 +34,13 @@ public class NlpServiceImpl implements NlpService {
         }
         NlpResult.ContentType type = request.contentType() == null ? NlpResult.ContentType.POST : request.contentType();
         Source source = switch (type) {
-            case POST -> postRepository.findById(request.sourceId())
-                    .filter(post -> !Boolean.TRUE.equals(post.getIsDeleted()))
-                    .map(post -> new Source(post.getAuthor(), post.getCommunity(), post.getBody()))
+            case POST -> content.findPost(request.sourceId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-            case BLOG -> blogRepository.findById(request.sourceId())
-                    .map(blog -> new Source(blog.getAuthor(), blog.getCommunity(), blog.getContent()))
+            case BLOG -> content.findBlog(request.sourceId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         };
-        Long communityId = source.community() == null ? null : source.community().getId();
-        if (source.author() == null || !caller.getId().equals(source.author().getId())
+        Long communityId = source.communityId();
+        if (source.authorId() == null || !caller.getId().equals(source.authorId())
                 || (request.communityId() != null && !Objects.equals(request.communityId(), communityId))
                 || (communityId != null && !communityAccess.permits(communityId, caller.getId()))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
@@ -56,7 +51,7 @@ public class NlpServiceImpl implements NlpService {
                 .sourceId(request.sourceId())
                 .contentType(type)
                 .user(caller)
-                .community(source.community())
+                .communityId(communityId)
                 .analyzedText(source.text())
                 .confidenceScore(prediction.confidence())
                 .build();
@@ -106,7 +101,7 @@ public class NlpServiceImpl implements NlpService {
                 .sourceId(result.getSourceId())
                 .contentType(result.getContentType())
                 .userId(result.getUser().getId())
-                .communityId(result.getCommunity() == null ? null : result.getCommunity().getId())
+                .communityId(result.getCommunityId())
                 .analyzedText(result.getAnalyzedText())
                 .prediction(prediction)
                 .confidenceScore(result.getConfidenceScore())
@@ -114,6 +109,4 @@ public class NlpServiceImpl implements NlpService {
                 .build();
     }
 
-    private record Source(User author, Community community, String text) {
-    }
 }

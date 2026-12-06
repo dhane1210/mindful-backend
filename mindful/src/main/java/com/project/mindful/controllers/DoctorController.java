@@ -1,13 +1,12 @@
 package com.project.mindful.controllers;
 
 import com.project.mindful.accounts.internal.dtos.DoctorProfileDto;
-import com.project.mindful.models.Community;
-import com.project.mindful.models.CommunityMember;
 import com.project.mindful.accounts.internal.models.User;
-import com.project.mindful.repositories.CommunityRepository;
 import com.project.mindful.accounts.internal.repositories.UserRepository;
 import com.project.mindful.accounts.internal.services.DoctorService;
 import com.project.mindful.scheduling.DoctorAvailability;
+import com.project.mindful.community.CommunityQueries;
+import com.project.mindful.community.CommunityQueries.CommunityMembership;
 import lombok.RequiredArgsConstructor;
 import com.project.mindful.dtos.RosterUserDto;
 import com.project.mindful.accounts.internal.enums.Role;
@@ -19,8 +18,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/doctors")
@@ -30,7 +27,7 @@ public class DoctorController {
     private final DoctorService doctorService;
     private final DoctorAvailability availability;
     private final UserRepository userRepository;
-    private final CommunityRepository communityRepository;
+    private final CommunityQueries communities;
 
     @GetMapping("/{id}")
     public ResponseEntity<DoctorProfileDto> getDoctor(@PathVariable Long id) {
@@ -52,26 +49,26 @@ public class DoctorController {
     @GetMapping("/{id}/stats")
     public ResponseEntity<Map<String, Object>> getDoctorStats(@PathVariable Long id, Principal principal) {
         requireOwnDoctor(id, principal);
-        List<Community> communities = communityRepository.findByCreatedBy_Id(id);
-        int totalMembers = communities.stream().mapToInt(community -> community.getMembers().size()).sum();
-        return ResponseEntity.ok(Map.of("totalCommunities", communities.size(),
-                "totalMembers", totalMembers, "totalPatients", members(communities).size()));
+        var memberships = communities.membershipsByCreator(id);
+        int totalMembers = memberships.stream().mapToInt(membership -> membership.memberIds().size()).sum();
+        return ResponseEntity.ok(Map.of("totalCommunities", memberships.size(),
+                "totalMembers", totalMembers, "totalPatients", memberIds(memberships).size()));
     }
 
     @GetMapping("/{id}/patients")
     public ResponseEntity<List<RosterUserDto>> getDoctorPatients(@PathVariable Long id, Principal principal) {
         requireOwnDoctor(id, principal);
         try {
-            return ResponseEntity.ok(members(communityRepository.findByCreatedBy_Id(id)).stream()
+            return ResponseEntity.ok(memberIds(communities.membershipsByCreator(id)).stream()
+                    .map(memberId -> userRepository.findById(memberId).orElseThrow())
                     .map(RosterUserDto::from).toList());
         } catch (RuntimeException ex) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 
-    private Set<User> members(List<Community> communities) {
-        return communities.stream().flatMap(community -> community.getMembers().stream())
-                .map(CommunityMember::getUser).collect(Collectors.toSet());
+    private List<Long> memberIds(List<CommunityMembership> memberships) {
+        return memberships.stream().flatMap(membership -> membership.memberIds().stream()).distinct().toList();
     }
 
     private void requireOwnDoctor(Long id, Principal principal) {

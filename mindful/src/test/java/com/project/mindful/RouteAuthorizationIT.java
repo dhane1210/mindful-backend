@@ -1,5 +1,31 @@
 package com.project.mindful;
 
+import com.project.mindful.community.internal.meetings.MeetingAttendeeRepository;
+
+import com.project.mindful.community.internal.meetings.MeetingRepository;
+
+import com.project.mindful.community.internal.meetings.MeetingAttendee;
+
+import com.project.mindful.community.internal.meetings.Meeting;
+
+import com.project.mindful.community.internal.discussion.ReactionRepository;
+
+import com.project.mindful.community.internal.discussion.CommentRepository;
+
+import com.project.mindful.community.internal.discussion.BlogRepository;
+
+import com.project.mindful.community.internal.discussion.PostRepository;
+
+import com.project.mindful.community.internal.discussion.Blog;
+
+import com.project.mindful.community.internal.discussion.Post;
+
+import com.project.mindful.community.internal.membership.CommunityMemberRepository;
+
+import com.project.mindful.community.internal.membership.CommunityRepository;
+
+import com.project.mindful.community.internal.membership.Community;
+
 import com.project.mindful.accounts.internal.enums.BadgeTier;
 import com.project.mindful.accounts.internal.enums.Role;
 import com.project.mindful.accounts.internal.enums.UserStatus;
@@ -141,10 +167,10 @@ class RouteAuthorizationIT {
         User outsider = user(Role.USER, UserStatus.ACTIVE);
         User member = user(Role.USER, UserStatus.ACTIVE);
         Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
-                .createdBy(owner).build());
+                .createdById(owner.getId()).build());
         mvc.perform(post("/api/communities/{id}/join/{userId}", community.getId(), member.getId())
                         .header("Authorization", bearer(outsider))).andExpect(status().isForbidden());
-        assertFalse(members.existsByCommunityIdAndUserId(community.getId(), member.getId()));
+        assertFalse(members.existsById_CommunityIdAndId_UserId(community.getId(), member.getId()));
         mvc.perform(post("/api/communities/{id}/join", community.getId())
                         .header("Authorization", bearer(member))).andExpect(status().isOk());
         mvc.perform(get("/api/communities/{id}/members", community.getId())
@@ -178,11 +204,11 @@ class RouteAuthorizationIT {
         User participant = user(Role.USER, UserStatus.ACTIVE);
         User outsider = user(Role.USER, UserStatus.ACTIVE);
         Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
-                .createdBy(host).build());
-        Meeting meeting = meetings.save(Meeting.builder().community(community).host(host).title("Meeting")
+                .createdById(host.getId()).build());
+        Meeting meeting = meetings.save(Meeting.builder().community(community).hostId(host.getId()).title("Meeting")
                 .description("Synthetic meeting").startTime(Instant.now()).endTime(Instant.now().plusSeconds(300))
                 .meetingId(UUID.randomUUID().toString()).build());
-        MeetingAttendee attendance = attendees.save(MeetingAttendee.builder().meeting(meeting).user(participant).build());
+        MeetingAttendee attendance = attendees.save(MeetingAttendee.builder().meeting(meeting).userId(participant.getId()).build());
         String path = "/api/meetings/{id}/attendees";
         mvc.perform(get(path, meeting.getId())).andExpect(status().isUnauthorized());
         mvc.perform(get(path, meeting.getId()).header("Authorization", bearer(outsider)))
@@ -205,10 +231,10 @@ class RouteAuthorizationIT {
         User author = user(Role.USER, UserStatus.ACTIVE);
         User outsider = user(Role.USER, UserStatus.ACTIVE);
         Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
-                .createdBy(owner).build());
+                .createdById(owner.getId()).build());
         mvc.perform(post("/api/communities/{id}/join", community.getId())
                 .header("Authorization", bearer(author))).andExpect(status().isOk());
-        Post target = posts.save(Post.builder().community(community).author(owner).title("Synthetic")
+        Post target = posts.save(Post.builder().community(community).authorId(owner.getId()).title("Synthetic")
                 .body("Synthetic").anonymous(true).build());
         mvc.perform(get("/api/posts/{id}", target.getId())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.authorId").doesNotExist());
@@ -265,12 +291,12 @@ class RouteAuthorizationIT {
         User host = user(Role.USER, UserStatus.ACTIVE);
         User outsider = user(Role.USER, UserStatus.ACTIVE);
         Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
-                .createdBy(host).build());
-        Meeting meeting = meetings.save(Meeting.builder().community(community).host(host)
+                .createdById(host.getId()).build());
+        Meeting meeting = meetings.save(Meeting.builder().community(community).hostId(host.getId())
                 .title("https://example.test/private-link").description("synthetic meeting credential")
                 .startTime(Instant.now()).endTime(Instant.now().plusSeconds(300))
                 .meetingId(UUID.randomUUID().toString()).build());
-        attendees.save(MeetingAttendee.builder().meeting(meeting).user(host).build());
+        attendees.save(MeetingAttendee.builder().meeting(meeting).userId(host.getId()).build());
         mvc.perform(get("/api/meetings/community/{id}", community.getId())).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(meeting.getId()))
                 .andExpect(jsonPath("$[0].meetingId").doesNotExist())
@@ -287,7 +313,7 @@ class RouteAuthorizationIT {
         mvc.perform(get("/api/meetings/community/{id}", community.getId()).header("Authorization", bearer(host)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].meetingId").value(meeting.getMeetingId()));
 
-        Blog blog = blogs.save(Blog.builder().author(host).title("Synthetic").content("Synthetic").build());
+        Blog blog = blogs.save(Blog.builder().authorId(host.getId()).title("Synthetic").content("Synthetic").build());
         mvc.perform(delete("/api/blogs/{id}", blog.getId()).header("Authorization", bearer(outsider)))
                 .andExpect(status().isForbidden());
         assertTrue(blogs.existsById(blog.getId()));

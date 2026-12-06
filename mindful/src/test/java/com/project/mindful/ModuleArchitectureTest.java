@@ -24,12 +24,21 @@ class ModuleArchitectureTest {
         ApplicationModules modules = ApplicationModules.of(MindfulApplication.class);
         assertThat(modules.getModuleByName("accounts")).isPresent();
         assertThat(modules.getModuleByName("scheduling")).isPresent();
-        assertThat(modules.stream().count()).isEqualTo(2);
+        assertThat(modules.getModuleByName("community")).isPresent();
+        assertThat(modules.stream().count()).isEqualTo(3);
         modules.verify();
 
         var applicationClasses = new ClassFileImporter()
                 .withImportOption(new ImportOption.DoNotIncludeTests())
                 .importPackages("com.project.mindful");
+        assertThat(applicationClasses.stream()
+                .filter(type -> !type.getPackageName().equals("com.project.mindful.community")
+                        && !type.getPackageName().startsWith("com.project.mindful.community."))
+                .flatMap(type -> type.getDirectDependenciesFromSelf().stream())
+                .filter(dependency -> dependency.getTargetClass().getName()
+                        .startsWith("com.project.mindful.community.internal.")))
+                .isEmpty();
+
         Set<String> references = applicationClasses.stream()
                 .filter(type -> !type.getPackageName().equals(ACCOUNTS)
                         && !type.getPackageName().startsWith(ACCOUNTS + "."))

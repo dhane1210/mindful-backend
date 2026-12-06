@@ -1,10 +1,14 @@
 package com.project.mindful.controllers;
 
+import com.project.mindful.accounts.AccountLookup.Account;
+
+import com.project.mindful.community.internal.discussion.BlogController;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.project.mindful.dtos.BlogDto;
+import com.project.mindful.community.internal.discussion.BlogDto;
 import com.project.mindful.accounts.internal.models.User;
-import com.project.mindful.accounts.internal.repositories.UserRepository;
-import com.project.mindful.services.BlogService;
+import com.project.mindful.accounts.AccountLookup;
+import com.project.mindful.community.internal.discussion.BlogService;
 import com.project.mindful.accounts.internal.services.JwtService;
 import com.project.mindful.accounts.internal.services.impl.UserDetailsServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,7 +45,7 @@ public class BlogControllerTest {
     private BlogService blogService;
 
     @MockBean
-    private UserRepository userRepository;
+    private AccountLookup userRepository;
 
     @MockBean
     private JwtService jwtService;
@@ -87,7 +91,7 @@ public class BlogControllerTest {
     @Test
     void testCreateBlog_Success_Returns200() throws Exception {
         // Arrange
-        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(new Account(user.getId(), user.getDisplayUsername(), false, "USER", user.getCreatedAt())));
         when(userDetailsService.loadUserByUsername("testuser@gmail.com")).thenReturn(userDetails);
         when(blogService.createBlog(any(BlogDto.class))).thenReturn(blogDto);
 
@@ -103,7 +107,7 @@ public class BlogControllerTest {
     @Test
     void testGetMyBlogs_Success_Returns200() throws Exception {
         // Arrange
-        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(new Account(user.getId(), user.getDisplayUsername(), false, "USER", user.getCreatedAt())));
         when(userDetailsService.loadUserByUsername("testuser@gmail.com")).thenReturn(userDetails);
         when(blogService.getBlogsByUser(1L)).thenReturn(Collections.singletonList(blogDto));
 
@@ -142,7 +146,7 @@ public class BlogControllerTest {
 //    void testDeleteBlog_Success_Returns204() throws Exception {
 //        // Arrange
 //        when(userDetailsService.loadUserByUsername("testuser@gmail.com")).thenReturn(userDetails);
-//        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(user));
+//        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(new Account(user.getId(), user.getDisplayUsername(), false, "USER", user.getCreatedAt())));
 //        when(blogService.deleteBlog(anyLong())).thenReturn(null);
 //
 //        // Act & Assert

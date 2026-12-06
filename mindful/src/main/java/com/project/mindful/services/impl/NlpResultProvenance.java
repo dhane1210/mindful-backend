@@ -42,7 +42,7 @@ class NlpResultProvenance {
     }
 
     private byte[] signature(NlpResult result, String label) {
-        Long communityId = result.getCommunity() == null ? null : result.getCommunity().getId();
+        Long communityId = result.getCommunityId();
         // The text is last so its contents cannot shift the signed metadata fields.
         String payload = String.join("\n", "mindful-nlp-result-v1", result.getUser().getId().toString(),
                 result.getSourceId().toString(), result.getContentType().name(), String.valueOf(communityId),

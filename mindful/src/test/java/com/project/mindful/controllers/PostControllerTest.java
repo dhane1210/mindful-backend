@@ -1,9 +1,11 @@
 package com.project.mindful.controllers;
 
+import com.project.mindful.community.internal.discussion.PostController;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.project.mindful.dtos.PostDto;
+import com.project.mindful.community.internal.discussion.PostDto;
 import com.project.mindful.accounts.internal.services.JwtService;
-import com.project.mindful.services.PostService;
+import com.project.mindful.community.internal.discussion.PostService;
 import com.project.mindful.accounts.internal.services.impl.UserDetailsServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

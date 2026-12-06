@@ -1,12 +1,17 @@
 package com.project.mindful.controllers;
 
+import com.project.mindful.accounts.AccountLookup.Account;
+import com.project.mindful.community.internal.membership.RosterUserDto;
+
+import com.project.mindful.community.internal.membership.CommunityController;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.project.mindful.dtos.CommunityDto;
+import com.project.mindful.community.internal.membership.CommunityDto;
 import com.project.mindful.accounts.internal.dtos.UserDto;
-import com.project.mindful.models.Community;
+import com.project.mindful.community.internal.membership.Community;
 import com.project.mindful.accounts.internal.models.User;
-import com.project.mindful.accounts.internal.repositories.UserRepository;
-import com.project.mindful.services.CommunityService;
+import com.project.mindful.accounts.AccountLookup;
+import com.project.mindful.community.internal.membership.CommunityService;
 import com.project.mindful.accounts.internal.services.JwtService;
 import com.project.mindful.accounts.internal.services.impl.UserDetailsServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +49,7 @@ public class CommunityControllerTest {
     private CommunityService communityService;
 
     @MockBean
-    private UserRepository userRepository;
+    private AccountLookup userRepository;
 
     @MockBean
     private JwtService jwtService;
@@ -90,7 +95,7 @@ public class CommunityControllerTest {
         community = new Community();
         community.setId(1L);
         community.setName("Test Community");
-        community.setCreatedBy(user);
+        community.setCreatedById(user.getId());
 
         // Initialize mock UserDto for members
         userDto = new UserDto();
@@ -103,7 +108,7 @@ public class CommunityControllerTest {
     @Test
     void testCreateCommunity_Success_Returns200() throws Exception {
         // Arrange
-        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(new Account(user.getId(), user.getDisplayUsername(), false, "USER", user.getCreatedAt())));
         when(userDetailsService.loadUserByUsername("testuser@gmail.com")).thenReturn(userDetails);
         when(communityService.createCommunity(any(CommunityDto.class))).thenReturn(communityDto);
 
@@ -119,7 +124,7 @@ public class CommunityControllerTest {
     @Test
     void testJoinCommunity_AuthenticatedUser_Success_Returns200() throws Exception {
         // Arrange
-        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(new Account(user.getId(), user.getDisplayUsername(), false, "USER", user.getCreatedAt())));
         when(userDetailsService.loadUserByUsername("testuser@gmail.com")).thenReturn(userDetails);
         doNothing().when(communityService).joinCommunity(1L, 1L); // Fixed: Use doNothing for void method
 
@@ -134,7 +139,7 @@ public class CommunityControllerTest {
 
     @Test
     void testJoinCommunity_SpecificUser_Success_Returns200() throws Exception {
-        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(new Account(user.getId(), user.getDisplayUsername(), false, "USER", user.getCreatedAt())));
         // Arrange
         when(userDetailsService.loadUserByUsername("testuser@gmail.com")).thenReturn(userDetails);
         doNothing().when(communityService).joinCommunity(1L, 1L); // Fixed: Use doNothing for void method
@@ -173,7 +178,7 @@ public class CommunityControllerTest {
     @Test
     void testGetDoctorCommunities_Success_Returns200() throws Exception {
         // Arrange
-        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(new Account(user.getId(), user.getDisplayUsername(), false, "USER", user.getCreatedAt())));
         when(userDetailsService.loadUserByUsername("testuser@gmail.com")).thenReturn(userDetails);
         when(communityService.getCommunitiesByCreator(1L)).thenReturn(Collections.singletonList(communityDto));
 
@@ -187,7 +192,7 @@ public class CommunityControllerTest {
     @Test
     void testGetUserJoinedCommunities_Success_Returns200() throws Exception {
         // Arrange
-        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(new Account(user.getId(), user.getDisplayUsername(), false, "USER", user.getCreatedAt())));
         when(userDetailsService.loadUserByUsername("testuser@gmail.com")).thenReturn(userDetails);
         when(communityService.getCommunitiesByUserMembership(1L)).thenReturn(Collections.singletonList(communityDto));
 
@@ -201,7 +206,7 @@ public class CommunityControllerTest {
     @Test
     void testDeleteCommunity_Success_Returns200() throws Exception {
         // Arrange
-        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(new Account(user.getId(), user.getDisplayUsername(), false, "USER", user.getCreatedAt())));
         when(userDetailsService.loadUserByUsername("testuser@gmail.com")).thenReturn(userDetails);
         when(communityService.getCommunityEntity(1L)).thenReturn(community);
         doNothing().when(communityService).deleteCommunity(anyLong());
@@ -224,7 +229,7 @@ public class CommunityControllerTest {
         nonCreator.setUsername("otheruser");
         nonCreator.setRole(com.project.mindful.accounts.internal.enums.Role.USER);
 
-        when(userRepository.findByEmail("otheruser@gmail.com")).thenReturn(Optional.of(nonCreator));
+        when(userRepository.findByEmail("otheruser@gmail.com")).thenReturn(Optional.of(new Account(nonCreator.getId(), nonCreator.getDisplayUsername(), false, "USER", nonCreator.getCreatedAt())));
         when(userDetailsService.loadUserByUsername("otheruser@gmail.com")).thenReturn(
                 org.springframework.security.core.userdetails.User.builder()
                         .username("otheruser@gmail.com")
@@ -244,9 +249,9 @@ public class CommunityControllerTest {
     @Test
     void testGetCommunityMembers_Success_Returns200() throws Exception {
         // Arrange
-        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(new Account(user.getId(), user.getDisplayUsername(), false, "USER", user.getCreatedAt())));
         when(communityService.getCommunityMembers(1L, user.getId())).thenReturn(
-                java.util.List.of(com.project.mindful.dtos.RosterUserDto.from(user)));
+                java.util.List.of(new RosterUserDto(user.getId(), user.getDisplayUsername(), user.getRole().name(), user.getCreatedAt())));
 
         // Act & Assert
         mockMvc.perform(get("/api/communities/1/members")
@@ -258,7 +263,7 @@ public class CommunityControllerTest {
     @Test
     void testRemoveCommunityMember_Success_Returns200() throws Exception {
         // Arrange
-        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail("testuser@gmail.com")).thenReturn(Optional.of(new Account(user.getId(), user.getDisplayUsername(), false, "USER", user.getCreatedAt())));
         when(userDetailsService.loadUserByUsername("testuser@gmail.com")).thenReturn(userDetails);
         when(communityService.getCommunityEntity(1L)).thenReturn(community);
         doNothing().when(communityService).removeMember(1L, 2L);
@@ -281,7 +286,7 @@ public class CommunityControllerTest {
         nonCreator.setUsername("otheruser");
         nonCreator.setRole(com.project.mindful.accounts.internal.enums.Role.USER);
 
-        when(userRepository.findByEmail("otheruser@gmail.com")).thenReturn(Optional.of(nonCreator));
+        when(userRepository.findByEmail("otheruser@gmail.com")).thenReturn(Optional.of(new Account(nonCreator.getId(), nonCreator.getDisplayUsername(), false, "USER", nonCreator.getCreatedAt())));
         when(userDetailsService.loadUserByUsername("otheruser@gmail.com")).thenReturn(
                 org.springframework.security.core.userdetails.User.builder()
                         .username("otheruser@gmail.com")

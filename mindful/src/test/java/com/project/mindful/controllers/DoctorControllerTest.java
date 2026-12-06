@@ -5,14 +5,15 @@ import com.project.mindful.accounts.internal.dtos.DoctorProfileDto;
 import com.project.mindful.dtos.NlpResultDto;
 import com.project.mindful.accounts.internal.dtos.UserDto;
 import com.project.mindful.accounts.internal.enums.BadgeTier;
-import com.project.mindful.models.Community;
-import com.project.mindful.models.CommunityMember;
+import com.project.mindful.community.internal.membership.Community;
+import com.project.mindful.community.internal.membership.CommunityMember;
 import com.project.mindful.models.NlpResult;
 import com.project.mindful.accounts.internal.models.User;
-import com.project.mindful.repositories.CommunityRepository;
+import com.project.mindful.community.CommunityQueries;
+import com.project.mindful.community.CommunityQueries.CommunityMembership;
 import com.project.mindful.repositories.NlpResultRepository;
 import com.project.mindful.accounts.internal.repositories.UserRepository;
-import com.project.mindful.services.CommunityService;
+import com.project.mindful.community.internal.membership.CommunityService;
 import com.project.mindful.accounts.internal.services.DoctorService;
 import com.project.mindful.services.NlpService;
 import com.project.mindful.accounts.internal.services.JwtService;
@@ -62,7 +63,7 @@ public class DoctorControllerTest {
     private UserRepository userRepository;
 
     @MockBean
-    private CommunityRepository communityRepository;
+    private CommunityQueries communityRepository;
 
     @MockBean
     private NlpResultRepository nlpResultRepository;
@@ -119,15 +120,15 @@ public class DoctorControllerTest {
 
         User doctor = new User();
         doctor.setId(1L);
+        when(userRepository.findById(user.getId())).thenReturn(java.util.Optional.of(user));
         when(userRepository.findByEmail("doctor@gmail.com")).thenReturn(java.util.Optional.of(doctor));
 
         community = new Community();
         community.setId(1L);
         community.setName("Test Community");
-        community.setCreatedBy(user);
+        community.setCreatedById(user.getId());
 
         communityMember = new CommunityMember();
-        communityMember.setUser(user);
 
         userDto = new UserDto();
         userDto.setId(2L);
@@ -140,7 +141,7 @@ public class DoctorControllerTest {
         nlpResult.setSourceId(1L);
         nlpResult.setContentType(NlpResult.ContentType.BLOG);
         nlpResult.setUser(user);
-        nlpResult.setCommunity(community);
+        nlpResult.setCommunityId(community.getId());
         nlpResult.setAnalyzedText("Sample text");
         nlpResult.setPrediction("Positive");
         nlpResult.setConfidenceScore(0.85);
@@ -197,7 +198,7 @@ public class DoctorControllerTest {
     @Test
     void testGetDoctorStats_Success_Returns200() throws Exception {
         // Arrange
-        when(communityRepository.findByCreatedBy_Id(1L)).thenReturn(Collections.singletonList(community));
+        when(communityRepository.membershipsByCreator(1L)).thenReturn(List.of(new CommunityMembership(community.getId(), List.of(user.getId()))));
         community.setMembers(Collections.singletonList(communityMember));
 
         // Act & Assert
@@ -210,7 +211,7 @@ public class DoctorControllerTest {
     @Test
     void testGetDoctorPatients_Success_Returns200() throws Exception {
         // Arrange
-        when(communityRepository.findByCreatedBy_Id(1L)).thenReturn(Collections.singletonList(community));
+        when(communityRepository.membershipsByCreator(1L)).thenReturn(List.of(new CommunityMembership(community.getId(), List.of(user.getId()))));
         community.setMembers(Collections.singletonList(communityMember));
 
         // Act & Assert
@@ -223,7 +224,7 @@ public class DoctorControllerTest {
     @Test
     void testGetDoctorPatients_Error_Returns500() throws Exception {
         // Arrange
-        when(communityRepository.findByCreatedBy_Id(1L)).thenThrow(new RuntimeException("Database error"));
+        when(communityRepository.membershipsByCreator(1L)).thenThrow(new RuntimeException("Database error"));
 
         // Act & Assert
         mockMvc.perform(get("/api/doctors/1/patients")

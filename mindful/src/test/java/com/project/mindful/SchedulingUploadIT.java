@@ -1,5 +1,13 @@
 package com.project.mindful;
 
+import com.project.mindful.community.internal.discussion.PostRepository;
+
+import com.project.mindful.community.internal.discussion.Post;
+
+import com.project.mindful.community.internal.membership.CommunityRepository;
+
+import com.project.mindful.community.internal.membership.Community;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.project.mindful.accounts.internal.enums.Role;
 import com.project.mindful.accounts.internal.enums.UserStatus;
@@ -259,10 +267,10 @@ class SchedulingUploadIT {
         User owner = user(Role.USER);
         User outsider = user(Role.USER);
         Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
-                .createdBy(owner).build());
+                .createdById(owner.getId()).build());
         String name = UUID.randomUUID() + ".png";
         String url = "/uploads/community/" + name;
-        Post imagePost = posts.save(Post.builder().community(community).author(owner)
+        Post imagePost = posts.save(Post.builder().community(community).authorId(owner.getId())
                 .title("Synthetic image").body("Synthetic").imageUrl(url).build());
         Path image = storage.resolve("community").resolve(name);
         Path original = storage.resolve("community").resolve(name + ".original");
@@ -306,7 +314,7 @@ class SchedulingUploadIT {
         User creator = user(Role.USER);
         User outsider = user(Role.USER);
         Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
-                .createdBy(creator).build());
+                .createdById(creator.getId()).build());
         byte[] png = png(3);
         Files.write(storage.resolve("approved.png"), png);
         try {
@@ -361,7 +369,7 @@ class SchedulingUploadIT {
                     creator)).andExpect(status().isOk());
             mvc.perform(auth(get(url), outsider)).andExpect(status().isForbidden());
 
-            Post shared = posts.save(Post.builder().community(community).author(creator).title("Shared")
+            Post shared = posts.save(Post.builder().community(community).authorId(creator.getId()).title("Shared")
                     .body("Synthetic historical reference").imageUrl(url).build());
             mvc.perform(auth(multipart(org.springframework.http.HttpMethod.PUT, "/api/posts/{id}", shared.getId())
                     .file(dto).file(image), creator)).andExpect(status().isOk());

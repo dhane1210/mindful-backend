@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Optional;
 
 @Component
@@ -31,8 +32,13 @@ public class AccountLookup {
 
     private static Account snapshot(User user) {
         return new Account(user.getId(), user.getDisplayUsername(),
-                user.getRole() == Role.DOCTOR && user.getStatus() == UserStatus.ACTIVE);
+                user.getRole() == Role.DOCTOR && user.getStatus() == UserStatus.ACTIVE,
+                user.getRole() == null ? null : user.getRole().name(), user.getCreatedAt());
     }
 
-    public record Account(Long id, String displayName, boolean activeDoctor) {}
+    public record Account(Long id, String displayName, boolean activeDoctor, String role, Instant createdAt) {
+        public boolean doctor() {
+            return "DOCTOR".equals(role);
+        }
+    }
 }
