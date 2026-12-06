@@ -1,5 +1,6 @@
 package com.project.mindful.scheduling;
 
+import com.project.mindful.scheduling.internal.services.HospitalDirectoryCache;
 import com.project.mindful.scheduling.internal.dtos.CreateAppointmentRequest;
 import com.project.mindful.scheduling.internal.dtos.CreateAvailabilityRequest;
 import com.project.mindful.scheduling.internal.models.Hospital;
@@ -20,6 +21,7 @@ import java.time.temporal.ChronoUnit;
 public class DemoScheduling {
     private static final String CLINIC = "Mindful Demo - Silver Fern Clinic";
 
+    private final HospitalDirectoryCache directoryCache;
     private final EntityManager entities;
     private final AppointmentService appointments;
 
@@ -32,6 +34,7 @@ public class DemoScheduling {
         Hospital clinic = Hospital.builder().name(CLINIC).address("18 Paper Birch Lane, fictional Bellmere")
                 .contactNumber("+1-202-555-0142").website("https://silver-fern.example").build();
         entities.persist(clinic);
+        directoryCache.invalidateAfterCommit();
         return clinic.getId();
     }
 
