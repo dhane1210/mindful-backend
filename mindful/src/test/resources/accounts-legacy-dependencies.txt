@@ -1,7 +1,0 @@
-controllers.DoctorController -> dtos.DoctorProfileDto
-controllers.DoctorController -> enums.Role
-controllers.DoctorController -> models.User
-controllers.DoctorController -> repositories.UserRepository
-controllers.DoctorController -> services.DoctorService
-dtos.RosterUserDto -> enums.Role
-dtos.RosterUserDto -> models.User

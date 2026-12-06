@@ -170,10 +170,17 @@ class RouteAuthorizationIT {
         slot(pastOnly, hospital, LocalDateTime.now().minusDays(1), true);
         User unavailable = doctor(UserStatus.ACTIVE);
         slot(unavailable, hospital, LocalDateTime.now().plusDays(1), false);
-        mvc.perform(get("/api/doctors/available")).andExpect(status().isOk())
+        var available = mvc.perform(get("/api/doctors/available")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == %d)].id", active.getId()).value(org.hamcrest.Matchers.hasSize(1)))
                 .andExpect(jsonPath("$[?(@.id == %d)]", pastOnly.getId()).isEmpty())
-                .andExpect(jsonPath("$[?(@.id == %d)]", unavailable.getId()).isEmpty());
+                .andExpect(jsonPath("$[?(@.id == %d)]", unavailable.getId()).isEmpty())
+                .andReturn().getResponse().getContentAsString();
+        var profile = mvc.perform(get("/api/doctors/profile/{id}", active.getId())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var listedProfile = java.util.stream.StreamSupport.stream(json.readTree(available).spliterator(), false)
+                .filter(item -> item.path("id").asLong() == active.getId())
+                .findFirst().orElseThrow();
+        assertEquals(json.readTree(profile), listedProfile);
         for (UserStatus state : new UserStatus[]{UserStatus.PENDING, UserStatus.REJECTED, UserStatus.SUSPENDED}) {
             User inactive = doctor(state);
             slot(inactive, hospital);

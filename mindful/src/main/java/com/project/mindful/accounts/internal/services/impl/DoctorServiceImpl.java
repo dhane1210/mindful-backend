@@ -10,7 +10,7 @@ import com.project.mindful.accounts.internal.repositories.DoctorProfileRepositor
 import com.project.mindful.accounts.internal.services.DoctorService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import com.project.mindful.dtos.RosterUserDto;
+import com.project.mindful.accounts.internal.dtos.RosterUserDto;
 import com.project.mindful.accounts.internal.enums.Role;
 import com.project.mindful.accounts.internal.enums.UserStatus;
 import org.springframework.http.HttpStatus;

@@ -1,7 +1,6 @@
 package com.project.mindful.accounts.internal.dtos;
 
 import com.project.mindful.accounts.internal.enums.BadgeTier;
-import com.project.mindful.dtos.RosterUserDto;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

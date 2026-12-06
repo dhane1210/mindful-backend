@@ -4,19 +4,23 @@ One Maven module and one Spring Boot application contain six business modules. P
 
 | Module | Responsibilities and public API |
 | --- | --- |
-| accounts | Authentication, identity, doctor profiles and ranking. Expose account and doctor lookups and synchronous community-creation ranking credit. |
+| accounts | Authentication, identity, doctor profiles and ranking. Expose account lookups, active doctor profiles for a set of IDs, and synchronous community-creation ranking credit. |
 | scheduling | Hospitals, affiliations, slots, and appointments. Expose distinct doctor IDs with future available slots. |
 | community | Membership, content, uploads, chat, and meetings. Expose community lookup, membership, and member count queries. |
 | assessments | Quiz processing and persistence. Initially internal. |
-| analysis | Flask integration and NLP results. Expose analysis summaries by user and counts and prediction distributions by community. |
-| doctorportal | Compose doctor statistics, patient and analysis views, and available-doctor responses. No persistence or consumers. |
+| analysis | Flask integration and NLP results. Expose caller-owned verified summaries and community aggregates. |
+| doctorportal | Compose doctor statistics, patient rosters, and available-doctor responses. Own the denied doctor-to-patient analysis route. No persistence or consumers. |
 
-Scheduling, community, and assessments depend on accounts. Analysis depends on accounts and community. Doctor portal depends on accounts, scheduling, community, and analysis. Keeping provisioning and doctor profiles together avoids mutual dependencies. Composing availability and patient views in doctor portal keeps provider dependencies one-way.
+Scheduling, Community, and Assessments depend on Accounts. Analysis depends on Accounts and Community. Doctor Portal depends on Accounts, Scheduling, and Community. The doctor-to-patient analysis route returns `403` for authenticated callers, so Doctor Portal has no Analysis dependency.
 
-## Migration
+## Doctor routes
 
-Establish green Java 17, schema, and HTTP baselines first. Extract accounts, then scheduling, community and assessments, then analysis and doctor portal. Introduce compatible Spring Modulith verification at the first extraction. Limit any temporary legacy allowances to named dependencies, then remove them before final closed-module verification.
+Accounts owns `GET /api/doctors/{id}`, `GET /api/doctors/profile/{doctorId}`, `GET /api/doctors/leaderboard`, `POST /api/doctors/{id}/badge`, and `POST /api/doctors/{doctorId}/recalculate-rank`.
 
-Task 5.1 verifies the closed Accounts module in the fast Maven suite. The test records existing references from legacy packages to Accounts internals by class pair so the list can shrink as each consumer moves. Task 5.2 verifies Scheduling as a closed module depending on Accounts. Scheduling owns the availability query and the existing doctor controller composes its result until Doctor Portal is extracted. Task 5.3 verifies Community as a third closed module. The existing NLP service and doctor controller use Community read APIs. Task 5.4 verifies Assessments as the fourth closed module. It owns quiz persistence and uses Accounts for caller identity. Task 5.5 verifies Analysis as the fifth closed module. Its public summaries and community aggregates are restricted to the caller’s verified results. The final verification must cover all six closed modules and all business code.
+Doctor Portal owns `GET /api/doctors/{id}/stats`, `GET /api/doctors/{id}/patients`, `GET /api/doctors/available`, and `GET /api/doctors/{doctorId}/patients/{patientId}/analyses`. It combines Scheduling’s available doctor IDs with Accounts’ active profiles and builds rosters and statistics from Community membership queries.
 
-Replace cross-owner JPA references with scalar IDs in small steps. Keep physical foreign keys, existing transaction boundaries, synchronous calls, and HTTP behavior apart from documented fixes. See [Database](DATABASE.md) and [Testing](TESTING.md).
+## Verification
+
+Run `bash ./mvnw -B -Dtest=ModuleArchitectureTest test` from `mindful/` on Java 17. The test checks the exact six closed modules and declared dependency graph, verifies module boundaries and cycles, and checks that every production class belongs to a module or the application bootstrap. Bootstrap contains the application entry point, shared mapper configuration, and demo wiring. Cross-module calls, including demo calls, use public module APIs.
+
+The application still uses one MySQL database and synchronous calls. Cross-module references use scalar IDs with the existing physical foreign keys. See [Database](DATABASE.md) and [Testing](TESTING.md).

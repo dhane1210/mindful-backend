@@ -1,65 +1,67 @@
 package com.project.mindful;
 
-import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.Test;
+import org.springframework.modulith.ApplicationModule;
 import org.springframework.modulith.core.ApplicationModules;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
+import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
-import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ModuleArchitectureTest {
-    private static final String ACCOUNTS = "com.project.mindful.accounts";
-    private static final String INTERNAL = ACCOUNTS + ".internal.";
+    private static final String BASE_PACKAGE = "com.project.mindful.";
+    private static final Map<String, Set<String>> DEPENDENCIES = Map.of(
+            "accounts", Set.of(),
+            "scheduling", Set.of("accounts"),
+            "community", Set.of("accounts"),
+            "assessments", Set.of("accounts"),
+            "analysis", Set.of("accounts", "community"),
+            "doctorportal", Set.of("accounts", "scheduling", "community")
+    );
+    private static final Set<String> BOOTSTRAP = Set.of(
+            MindfulApplication.class.getName(),
+            BASE_PACKAGE + "config.ModelMapperConfig",
+            BASE_PACKAGE + "config.DemoConfiguration",
+            BASE_PACKAGE + "config.DemoDataLoader",
+            BASE_PACKAGE + "config.DemoFixtures"
+    );
 
     @Test
-    void verifiesModulesAndLimitsLegacyAccountsReferences() throws Exception {
+    void verifiesSixClosedModulesAndBusinessCodeOwnership() throws Exception {
         ApplicationModules modules = ApplicationModules.of(MindfulApplication.class);
-        assertThat(modules.getModuleByName("accounts")).isPresent();
-        assertThat(modules.getModuleByName("scheduling")).isPresent();
-        assertThat(modules.getModuleByName("community")).isPresent();
-        assertThat(modules.getModuleByName("assessments")).isPresent();
-        assertThat(modules.getModuleByName("analysis")).isPresent();
-        assertThat(modules.stream().count()).isEqualTo(5);
+        assertThat(modules.stream().map(org.springframework.modulith.core.ApplicationModule::getName))
+                .containsExactlyInAnyOrderElementsOf(DEPENDENCIES.keySet());
+        for (var entry : DEPENDENCIES.entrySet()) {
+            var metadata = Class.forName(BASE_PACKAGE + entry.getKey() + ".package-info")
+                    .getPackage().getAnnotation(ApplicationModule.class);
+            assertThat(metadata.type()).as(entry.getKey()).isEqualTo(ApplicationModule.Type.CLOSED);
+            assertThat(metadata.allowedDependencies()).as(entry.getKey())
+                    .containsExactlyInAnyOrderElementsOf(entry.getValue());
+        }
         modules.verify();
 
         var applicationClasses = new ClassFileImporter()
                 .withImportOption(new ImportOption.DoNotIncludeTests())
-                .importPackages("com.project.mindful");
-        for (String module : List.of("community", "assessments", "analysis")) {
-            String basePackage = "com.project.mindful." + module;
+                .importPackages(MindfulApplication.class.getPackageName());
+        assertThat(applicationClasses.stream()
+                .filter(type -> !modules.contains(type))
+                .filter(type -> !BOOTSTRAP.contains(type.getName().split("\\$", 2)[0])))
+                .as("production classes outside the modules or application bootstrap")
+                .isEmpty();
+
+        for (String module : DEPENDENCIES.keySet()) {
+            String modulePackage = BASE_PACKAGE + module;
             assertThat(applicationClasses.stream()
-                    .filter(type -> !type.getPackageName().equals(basePackage)
-                            && !type.getPackageName().startsWith(basePackage + "."))
+                    .filter(type -> !type.getPackageName().equals(modulePackage)
+                            && !type.getPackageName().startsWith(modulePackage + "."))
                     .flatMap(type -> type.getDirectDependenciesFromSelf().stream())
-                    .filter(dependency -> dependency.getTargetClass().getName().startsWith(basePackage + ".internal.")))
+                    .filter(dependency -> dependency.getTargetClass().getPackageName()
+                            .startsWith(modulePackage + ".internal")))
+                    .as("external references to %s internals", module)
                     .isEmpty();
         }
-
-        Set<String> references = applicationClasses.stream()
-                .filter(type -> !type.getPackageName().equals(ACCOUNTS)
-                        && !type.getPackageName().startsWith(ACCOUNTS + "."))
-                .flatMap(type -> type.getDirectDependenciesFromSelf().stream())
-                .filter(dependency -> dependency.getTargetClass().getName().startsWith(INTERNAL))
-                .map(ModuleArchitectureTest::classPair)
-                .collect(Collectors.toCollection(TreeSet::new));
-
-        try (var reader = new BufferedReader(new InputStreamReader(
-                getClass().getResourceAsStream("/accounts-legacy-dependencies.txt"), StandardCharsets.UTF_8))) {
-            assertThat(references).containsExactlyElementsOf(reader.lines().toList());
-        }
-    }
-
-    private static String classPair(Dependency dependency) {
-        return dependency.getOriginClass().getName().split("\\$", 2)[0].replace("com.project.mindful.", "")
-                + " -> " + dependency.getTargetClass().getName().replace(INTERNAL, "");
     }
 }

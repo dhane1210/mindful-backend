@@ -1,4 +1,4 @@
-package com.project.mindful.dtos;
+package com.project.mindful.accounts.internal.dtos;
 
 import com.project.mindful.accounts.internal.enums.Role;
 import com.project.mindful.accounts.internal.models.User;
