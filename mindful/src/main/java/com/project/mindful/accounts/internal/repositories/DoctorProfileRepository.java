@@ -22,10 +22,8 @@ public interface DoctorProfileRepository extends JpaRepository<DoctorProfile, Lo
     // Alternative without @Query
     List<DoctorProfile> findTop10ByOrderByTotalPointsDesc();
 
-    @Query("SELECT DISTINCT dp FROM DoctorProfile dp " +
-            "JOIN User u ON dp.user.id = u.id " +
-            "JOIN AvailabilitySlot a ON a.doctor.id = u.id " +
-            "WHERE u.status = com.project.mindful.accounts.internal.enums.UserStatus.ACTIVE " +
-            "AND u.role = com.project.mindful.accounts.internal.enums.Role.DOCTOR AND a.isAvailable = true AND a.startTime > CURRENT_TIMESTAMP")
-    List<DoctorProfile> findDoctorsWithAvailability();
+    List<DoctorProfile> findByIdInAndUserStatusAndUserRole(
+            java.util.Set<Long> ids,
+            com.project.mindful.accounts.internal.enums.UserStatus status,
+            com.project.mindful.accounts.internal.enums.Role role);
 }

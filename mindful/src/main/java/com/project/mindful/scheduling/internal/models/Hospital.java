@@ -1,5 +1,5 @@
 // Hospital.java
-package com.project.mindful.models;
+package com.project.mindful.scheduling.internal.models;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;

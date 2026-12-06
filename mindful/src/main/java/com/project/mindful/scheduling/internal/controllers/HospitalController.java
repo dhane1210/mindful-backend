@@ -1,8 +1,8 @@
 // HospitalController.java (for admin management)
-package com.project.mindful.controllers;
+package com.project.mindful.scheduling.internal.controllers;
 
-import com.project.mindful.dtos.HospitalDto;
-import com.project.mindful.services.HospitalService;
+import com.project.mindful.scheduling.internal.dtos.HospitalDto;
+import com.project.mindful.scheduling.internal.services.HospitalService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

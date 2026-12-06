@@ -1,5 +1,5 @@
 // AppointmentStatus.java
-package com.project.mindful.enums;
+package com.project.mindful.scheduling.internal.enums;
 
 public enum AppointmentStatus {
     PENDING,

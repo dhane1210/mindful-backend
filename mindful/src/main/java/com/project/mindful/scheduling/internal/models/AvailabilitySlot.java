@@ -1,7 +1,6 @@
 // AvailabilitySlot.java
-package com.project.mindful.models;
+package com.project.mindful.scheduling.internal.models;
 
-import com.project.mindful.accounts.internal.models.User;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -22,9 +21,8 @@ public class AvailabilitySlot {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne
-    @JoinColumn(name = "doctor_id", nullable = false)
-    private User doctor;
+    @Column(name = "doctor_id", nullable = false)
+    private Long doctorId;
 
     @ManyToOne
     @JoinColumn(name = "hospital_id", nullable = false)

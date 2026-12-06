@@ -1,5 +1,5 @@
 // CreateAvailabilityRequest.java
-package com.project.mindful.dtos;
+package com.project.mindful.scheduling.internal.dtos;
 
 import lombok.Data;
 

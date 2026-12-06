@@ -20,6 +20,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -198,9 +199,12 @@ public class DoctorServiceImpl implements DoctorService {
     }
 
     @Override
-    public List<DoctorProfileDto> getAvailableDoctors() {
-        // Get doctors who have available time slots
-        List<DoctorProfile> availableDoctors = profileRepository.findDoctorsWithAvailability();
+    public List<DoctorProfileDto> getActiveDoctorProfiles(Set<Long> doctorIds) {
+        if (doctorIds.isEmpty()) {
+            return List.of();
+        }
+        var availableDoctors = profileRepository.findByIdInAndUserStatusAndUserRole(
+                doctorIds, UserStatus.ACTIVE, Role.DOCTOR);
 
         return availableDoctors.stream()
                 .map(this::toDto)

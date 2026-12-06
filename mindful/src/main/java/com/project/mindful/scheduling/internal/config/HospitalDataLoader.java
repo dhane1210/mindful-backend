@@ -1,7 +1,7 @@
-package com.project.mindful.config;
+package com.project.mindful.scheduling.internal.config;
 
-import com.project.mindful.models.Hospital;
-import com.project.mindful.repositories.HospitalRepository;
+import com.project.mindful.scheduling.internal.models.Hospital;
+import com.project.mindful.scheduling.internal.repositories.HospitalRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;

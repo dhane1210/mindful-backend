@@ -20,10 +20,11 @@ class ModuleArchitectureTest {
     private static final String INTERNAL = ACCOUNTS + ".internal.";
 
     @Test
-    void verifiesAccountsAndLimitsLegacyReferences() throws Exception {
+    void verifiesModulesAndLimitsLegacyAccountsReferences() throws Exception {
         ApplicationModules modules = ApplicationModules.of(MindfulApplication.class);
         assertThat(modules.getModuleByName("accounts")).isPresent();
-        assertThat(modules.stream().count()).isEqualTo(1);
+        assertThat(modules.getModuleByName("scheduling")).isPresent();
+        assertThat(modules.stream().count()).isEqualTo(2);
         modules.verify();
 
         var applicationClasses = new ClassFileImporter()

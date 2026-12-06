@@ -1,7 +1,7 @@
 // HospitalService.java
-package com.project.mindful.services;
+package com.project.mindful.scheduling.internal.services;
 
-import com.project.mindful.dtos.HospitalDto;
+import com.project.mindful.scheduling.internal.dtos.HospitalDto;
 import java.util.List;
 
 public interface HospitalService {

@@ -1,14 +1,12 @@
 package com.project.mindful.config;
 
 import com.project.mindful.accounts.DemoAccounts;
+import com.project.mindful.scheduling.DemoScheduling;
 import com.project.mindful.dtos.ChatMessageDto;
-import com.project.mindful.dtos.CreateAppointmentRequest;
-import com.project.mindful.dtos.CreateAvailabilityRequest;
 import com.project.mindful.enums.CommunityRole;
 import com.project.mindful.enums.ReactionType;
 import com.project.mindful.models.*;
 import com.project.mindful.accounts.internal.models.User;
-import com.project.mindful.services.AppointmentService;
 import com.project.mindful.services.ChatService;
 import jakarta.persistence.EntityManager;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -16,7 +14,6 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
@@ -25,23 +22,20 @@ import java.util.UUID;
 @Profile("demo")
 @ConditionalOnProperty(name = "mindful.demo.enabled", havingValue = "true")
 final class DemoFixtures {
-    private static final String CLINIC = "Mindful Demo - Silver Fern Clinic";
     private final EntityManager entities;
     private final DemoAccounts accounts;
-    private final AppointmentService appointments;
+    private final DemoScheduling scheduling;
     private final ChatService chat;
 
-    DemoFixtures(EntityManager entities, DemoAccounts accounts, AppointmentService appointments, ChatService chat) {
+    DemoFixtures(EntityManager entities, DemoAccounts accounts, DemoScheduling scheduling, ChatService chat) {
         this.entities = entities;
         this.accounts = accounts;
-        this.appointments = appointments;
+        this.scheduling = scheduling;
         this.chat = chat;
     }
 
     void insertIfAbsent() {
-        int existingClinics = entities.createQuery("from Hospital where name = :name", Hospital.class)
-                .setParameter("name", CLINIC).getResultList().size();
-        var seeded = accounts.insertIfAbsent(existingClinics);
+        var seeded = accounts.insertIfAbsent(scheduling.existingClinicCount());
         if (seeded.isEmpty()) {
             return;
         }
@@ -50,9 +44,7 @@ final class DemoFixtures {
         User mira = entities.getReference(User.class, ids.mira());
         User doctor = entities.getReference(User.class, ids.doctor());
 
-        Hospital clinic = Hospital.builder().name(CLINIC).address("18 Paper Birch Lane, fictional Bellmere")
-                .contactNumber("+1-202-555-0142").website("https://silver-fern.example").build();
-        entities.persist(clinic);
+        Long clinicId = scheduling.seedClinic();
 
         Community community = Community.builder().name("Demo Evening Reset Circle").topicTag("Daily routines")
                 .description("A fictional group sharing small ways to unwind after busy days.").createdBy(rowan).build();
@@ -62,7 +54,7 @@ final class DemoFixtures {
                     .role(member == rowan ? CommunityRole.OWNER : CommunityRole.MEMBER).build());
         }
         insertDiscussion(community, rowan, mira);
-        schedule(clinic, doctor, rowan);
+        scheduling.seedAppointments(clinicId, ids.doctor(), ids.rowan());
         insertAssessment(rowan, 4);
         insertAssessment(mira, 6);
 
@@ -90,27 +82,6 @@ final class DemoFixtures {
                 .body("I like having a clear stopping point.").build());
         entities.persist(Reaction.builder().post(post).user(mira).type(ReactionType.SUPPORT).build());
         entities.persist(Reaction.builder().comment(comment).user(rowan).type(ReactionType.THANKFUL).build());
-    }
-
-    private void schedule(Hospital clinic, User doctor, User patient) {
-        appointments.addHospitalToDoctor(doctor, clinic.getId());
-        LocalDateTime start = LocalDateTime.now().plusDays(2).withHour(10).truncatedTo(ChronoUnit.HOURS);
-        long bookedSlot = appointments.createAvailabilitySlot(doctor, slot(clinic, start)).getId();
-        appointments.createAvailabilitySlot(doctor, slot(clinic, start.plusHours(1)));
-        var request = new CreateAppointmentRequest();
-        request.setDoctorId(doctor.getId());
-        request.setHospitalId(clinic.getId());
-        request.setAvailabilitySlotId(bookedSlot);
-        request.setReason("Discuss a manageable evening routine.");
-        appointments.createAppointment(request, patient.getId());
-    }
-
-    private CreateAvailabilityRequest slot(Hospital clinic, LocalDateTime start) {
-        var request = new CreateAvailabilityRequest();
-        request.setHospitalId(clinic.getId());
-        request.setStartTime(start);
-        request.setEndTime(start.plusMinutes(30));
-        return request;
     }
 
     private void insertAssessment(User user, int score) {

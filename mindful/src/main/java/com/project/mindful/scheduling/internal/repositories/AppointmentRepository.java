@@ -1,7 +1,7 @@
-package com.project.mindful.repositories;
+package com.project.mindful.scheduling.internal.repositories;
 
-import com.project.mindful.enums.AppointmentStatus;
-import com.project.mindful.models.Appointment;
+import com.project.mindful.scheduling.internal.enums.AppointmentStatus;
+import com.project.mindful.scheduling.internal.models.Appointment;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,7 +14,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Appointment> findByDoctorId(Long doctorId);
     List<Appointment> findByDoctorIdAndStatus(Long doctorId, AppointmentStatus status);
 
-    @Query("SELECT a FROM Appointment a WHERE a.doctor.id = :doctorId AND a.scheduledAt BETWEEN :start AND :end")
+    @Query("SELECT a FROM Appointment a WHERE a.doctorId = :doctorId AND a.scheduledAt BETWEEN :start AND :end")
     List<Appointment> findByDoctorIdAndDateRange(@Param("doctorId") Long doctorId,
                                                  @Param("start") LocalDateTime start,
                                                  @Param("end") LocalDateTime end);
@@ -24,7 +24,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     @Query("""
             select count(a) > 0 from Appointment a left join a.availabilitySlot s
-            where a.doctor.id = :doctor and a.status in ('PENDING', 'CONFIRMED')
+            where a.doctorId = :doctor and a.status in ('PENDING', 'CONFIRMED')
             and ((s.id is not null and s.startTime < :end and s.endTime > :start)
               or (s.id is null and a.scheduledAt >= :start and a.scheduledAt < :end))
             """)

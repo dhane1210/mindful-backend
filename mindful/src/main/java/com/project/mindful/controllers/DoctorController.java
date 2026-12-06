@@ -7,6 +7,7 @@ import com.project.mindful.accounts.internal.models.User;
 import com.project.mindful.repositories.CommunityRepository;
 import com.project.mindful.accounts.internal.repositories.UserRepository;
 import com.project.mindful.accounts.internal.services.DoctorService;
+import com.project.mindful.scheduling.DoctorAvailability;
 import lombok.RequiredArgsConstructor;
 import com.project.mindful.dtos.RosterUserDto;
 import com.project.mindful.accounts.internal.enums.Role;
@@ -27,6 +28,7 @@ import java.util.stream.Collectors;
 public class DoctorController {
 
     private final DoctorService doctorService;
+    private final DoctorAvailability availability;
     private final UserRepository userRepository;
     private final CommunityRepository communityRepository;
 
@@ -102,6 +104,6 @@ public class DoctorController {
 
     @GetMapping("/available")
     public ResponseEntity<List<DoctorProfileDto>> getAvailableDoctors() {
-        return ResponseEntity.ok(doctorService.getAvailableDoctors());
+        return ResponseEntity.ok(doctorService.getActiveDoctorProfiles(availability.doctorIdsWithFutureSlots()));
     }
 }

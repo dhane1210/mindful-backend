@@ -1,9 +1,15 @@
-package com.project.mindful.controllers;
+package com.project.mindful.scheduling.internal.controllers;
 
-import com.project.mindful.dtos.*;
-import com.project.mindful.accounts.internal.models.User;
-import com.project.mindful.accounts.internal.repositories.UserRepository;
-import com.project.mindful.services.AppointmentService;
+import com.project.mindful.accounts.AccountLookup;
+import com.project.mindful.accounts.AccountLookup.Account;
+import com.project.mindful.scheduling.internal.dtos.AppointmentDto;
+import com.project.mindful.scheduling.internal.dtos.AppointmentStatsDto;
+import com.project.mindful.scheduling.internal.dtos.AvailabilitySlotDto;
+import com.project.mindful.scheduling.internal.dtos.CreateAppointmentRequest;
+import com.project.mindful.scheduling.internal.dtos.CreateAvailabilityRequest;
+import com.project.mindful.scheduling.internal.dtos.HospitalDto;
+import com.project.mindful.scheduling.internal.dtos.UpdateAppointmentStatusRequest;
+import com.project.mindful.scheduling.internal.services.AppointmentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,14 +23,14 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AppointmentController {
     private final AppointmentService appointmentService;
-    private final UserRepository userRepo;
+    private final AccountLookup accounts;
 
     @GetMapping("/mine")
     public ResponseEntity<List<AppointmentDto>> myAppointments(Principal principal) {
         String email = principal.getName();
-        User user = userRepo.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-        return ResponseEntity.ok(appointmentService.getAppointmentsForUser(user.getId()));
+        Account user = accounts.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Account not found"));
+        return ResponseEntity.ok(appointmentService.getAppointmentsForUser(user.id()));
     }
 
     @PostMapping
@@ -33,20 +39,20 @@ public class AppointmentController {
             Principal principal) {
 
         String email = principal.getName();
-        User user = userRepo.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+        Account user = accounts.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Account not found"));
 
 
 
-        return ResponseEntity.ok(appointmentService.createAppointment(request, user.getId()));
+        return ResponseEntity.ok(appointmentService.createAppointment(request, user.id()));
     }
 
     @GetMapping("/doctor/my-appointments")
     public ResponseEntity<List<AppointmentDto>> getMyDoctorAppointments(Principal principal) {
         String email = principal.getName();
-        User doctor = doctor(email);
+        Account doctor = doctor(email);
 
-        return ResponseEntity.ok(appointmentService.getAppointmentsForDoctor(doctor.getId()));
+        return ResponseEntity.ok(appointmentService.getAppointmentsForDoctor(doctor.id()));
     }
 
     @PatchMapping("/{appointmentId}/status")
@@ -57,17 +63,17 @@ public class AppointmentController {
             Principal principal) {
 
         String email = principal.getName();
-        User doctor = doctor(email);
+        Account doctor = doctor(email);
 
-        return ResponseEntity.ok(appointmentService.updateAppointmentStatus(appointmentId, request, doctor.getId()));
+        return ResponseEntity.ok(appointmentService.updateAppointmentStatus(appointmentId, request, doctor.id()));
     }
 
     @GetMapping("/doctor/availability")
     public ResponseEntity<List<AvailabilitySlotDto>> getMyAvailability(Principal principal) {
         String email = principal.getName();
-        User doctor = doctor(email);
+        Account doctor = doctor(email);
 
-        return ResponseEntity.ok(appointmentService.getDoctorAvailability(doctor.getId()));
+        return ResponseEntity.ok(appointmentService.getDoctorAvailability(doctor.id()));
     }
 
     @PostMapping("/doctor/availability")
@@ -76,9 +82,9 @@ public class AppointmentController {
             Principal principal) {
 
         String email = principal.getName();
-        User doctor = doctor(email);
+        Account doctor = doctor(email);
 
-        return ResponseEntity.ok(appointmentService.createAvailabilitySlot(doctor, request));
+        return ResponseEntity.ok(appointmentService.createAvailabilitySlot(doctor.id(), request));
     }
 
     @DeleteMapping("/doctor/availability/{slotId}")
@@ -87,18 +93,18 @@ public class AppointmentController {
             Principal principal) {
 
         String email = principal.getName();
-        User doctor = doctor(email);
+        Account doctor = doctor(email);
 
-        appointmentService.deleteAvailabilitySlot(slotId, doctor);
+        appointmentService.deleteAvailabilitySlot(slotId, doctor.id());
         return ResponseEntity.ok().build();
     }
 
     @GetMapping("/doctor/hospitals")
     public ResponseEntity<List<HospitalDto>> getMyHospitals(Principal principal) {
         String email = principal.getName();
-        User doctor = doctor(email);
+        Account doctor = doctor(email);
 
-        return ResponseEntity.ok(appointmentService.getDoctorHospitals(doctor.getId()));
+        return ResponseEntity.ok(appointmentService.getDoctorHospitals(doctor.id()));
     }
 
     @PostMapping("/doctor/hospitals/{hospitalId}")
@@ -107,9 +113,9 @@ public class AppointmentController {
             Principal principal) {
 
         String email = principal.getName();
-        User doctor = doctor(email);
+        Account doctor = doctor(email);
 
-        boolean added = appointmentService.addHospitalToDoctor(doctor, hospitalId);
+        boolean added = appointmentService.addHospitalToDoctor(doctor.id(), hospitalId);
         return added ? ResponseEntity.ok().build() : ResponseEntity.status(HttpStatus.CONFLICT).build();
     }
 
@@ -119,9 +125,9 @@ public class AppointmentController {
             Principal principal) {
 
         String email = principal.getName();
-        User doctor = doctor(email);
+        Account doctor = doctor(email);
 
-        boolean removed = appointmentService.removeHospitalFromDoctor(doctor, hospitalId);
+        boolean removed = appointmentService.removeHospitalFromDoctor(doctor.id(), hospitalId);
         return removed ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
     }
 
@@ -129,9 +135,9 @@ public class AppointmentController {
     @GetMapping("/doctor/stats")
     public ResponseEntity<AppointmentStatsDto> getMyStats(Principal principal) {
         String email = principal.getName();
-        User doctor = doctor(email);
+        Account doctor = doctor(email);
 
-        return ResponseEntity.ok(appointmentService.getDoctorAppointmentStats(doctor.getId()));
+        return ResponseEntity.ok(appointmentService.getDoctorAppointmentStats(doctor.id()));
     }
 
     @GetMapping("/doctor/{doctorId}/hospitals")
@@ -147,10 +153,9 @@ public class AppointmentController {
         return ResponseEntity.ok(appointmentService.getDoctorAvailabilityForHospital(doctorId, hospitalId));
     }
 
-    private User doctor(String email) {
-        return userRepo.findByEmail(email)
-                .filter(user -> user.getRole() == com.project.mindful.accounts.internal.enums.Role.DOCTOR
-                        && user.getStatus() == com.project.mindful.accounts.internal.enums.UserStatus.ACTIVE)
+    private Account doctor(String email) {
+        return accounts.findByEmail(email)
+                .filter(Account::activeDoctor)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN));
     }
 }

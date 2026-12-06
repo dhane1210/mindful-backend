@@ -1,4 +1,4 @@
-package com.project.mindful.controllers;
+package com.project.mindful.scheduling.internal.controllers;
 
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;

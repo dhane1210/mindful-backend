@@ -1,6 +1,6 @@
-package com.project.mindful.dtos;
+package com.project.mindful.scheduling.internal.dtos;
 
-import com.project.mindful.enums.AppointmentStatus;
+import com.project.mindful.scheduling.internal.enums.AppointmentStatus;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;

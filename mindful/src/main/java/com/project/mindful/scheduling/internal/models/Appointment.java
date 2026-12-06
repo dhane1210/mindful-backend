@@ -1,8 +1,7 @@
-package com.project.mindful.models;
+package com.project.mindful.scheduling.internal.models;
 
-import com.project.mindful.accounts.internal.models.User;
 
-import com.project.mindful.enums.AppointmentStatus;
+import com.project.mindful.scheduling.internal.enums.AppointmentStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -22,13 +21,11 @@ public class Appointment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
 
-    @ManyToOne
-    @JoinColumn(name = "doctor_id", nullable = false)
-    private User doctor;
+    @Column(name = "doctor_id", nullable = false)
+    private Long doctorId;
 
     @ManyToOne
     @JoinColumn(name = "hospital_id", nullable = false)

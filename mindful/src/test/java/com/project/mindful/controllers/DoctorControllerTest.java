@@ -49,6 +49,8 @@ public class DoctorControllerTest {
 
     @MockBean
     private DoctorService doctorService;
+    @MockBean
+    private com.project.mindful.scheduling.DoctorAvailability availability;
 
     @MockBean
     private CommunityService communityService;

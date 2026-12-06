@@ -1,10 +1,10 @@
 // HospitalServiceImpl.java
-package com.project.mindful.services.impl;
+package com.project.mindful.scheduling.internal.services.impl;
 
-import com.project.mindful.dtos.HospitalDto;
-import com.project.mindful.models.Hospital;
-import com.project.mindful.repositories.HospitalRepository;
-import com.project.mindful.services.HospitalService;
+import com.project.mindful.scheduling.internal.dtos.HospitalDto;
+import com.project.mindful.scheduling.internal.models.Hospital;
+import com.project.mindful.scheduling.internal.repositories.HospitalRepository;
+import com.project.mindful.scheduling.internal.services.HospitalService;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;

@@ -4,9 +4,13 @@ import com.project.mindful.accounts.internal.enums.BadgeTier;
 import com.project.mindful.accounts.internal.enums.Role;
 import com.project.mindful.accounts.internal.enums.UserStatus;
 import com.project.mindful.models.*;
+import com.project.mindful.scheduling.internal.models.AvailabilitySlot;
+import com.project.mindful.scheduling.internal.models.Hospital;
 import com.project.mindful.accounts.internal.models.User;
 import com.project.mindful.accounts.internal.models.DoctorProfile;
 import com.project.mindful.repositories.*;
+import com.project.mindful.scheduling.internal.repositories.AvailabilitySlotRepository;
+import com.project.mindful.scheduling.internal.repositories.HospitalRepository;
 import com.project.mindful.accounts.internal.repositories.UserRepository;
 import com.project.mindful.accounts.internal.repositories.DoctorProfileRepository;
 import com.project.mindful.accounts.internal.repositories.DoctorBadgeHistoryRepository;
@@ -102,6 +106,15 @@ class RouteAuthorizationIT {
         User active = doctor(UserStatus.ACTIVE);
         Hospital hospital = hospital();
         slot(active, hospital);
+        slot(active, hospital, LocalDateTime.now().plusDays(2), true);
+        User pastOnly = doctor(UserStatus.ACTIVE);
+        slot(pastOnly, hospital, LocalDateTime.now().minusDays(1), true);
+        User unavailable = doctor(UserStatus.ACTIVE);
+        slot(unavailable, hospital, LocalDateTime.now().plusDays(1), false);
+        mvc.perform(get("/api/doctors/available")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == %d)].id", active.getId()).value(org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[?(@.id == %d)]", pastOnly.getId()).isEmpty())
+                .andExpect(jsonPath("$[?(@.id == %d)]", unavailable.getId()).isEmpty());
         for (UserStatus state : new UserStatus[]{UserStatus.PENDING, UserStatus.REJECTED, UserStatus.SUSPENDED}) {
             User inactive = doctor(state);
             slot(inactive, hospital);
@@ -303,9 +316,12 @@ class RouteAuthorizationIT {
     }
 
     private void slot(User doctor, Hospital hospital) {
-        LocalDateTime start = LocalDateTime.now().plusDays(1);
-        slots.save(AvailabilitySlot.builder().doctor(doctor).hospital(hospital).startTime(start)
-                .endTime(start.plusHours(1)).build());
+        slot(doctor, hospital, LocalDateTime.now().plusDays(1), true);
+    }
+
+    private void slot(User doctor, Hospital hospital, LocalDateTime start, boolean available) {
+        slots.save(AvailabilitySlot.builder().doctorId(doctor.getId()).hospital(hospital).startTime(start)
+                .endTime(start.plusHours(1)).isAvailable(available).build());
     }
 
     private String bearer(User user) {
