@@ -1,7 +1,5 @@
 package com.project.mindful.config;
 
-import com.project.mindful.dtos.CommunityDto;
-import com.project.mindful.models.Community;
 import org.modelmapper.Conditions;
 import org.modelmapper.ModelMapper;
 import org.springframework.context.annotation.Bean;
@@ -19,9 +17,6 @@ public class ModelMapperConfig {
                 .setAmbiguityIgnored(true)
                 .setFieldMatchingEnabled(true)
                 .setFieldAccessLevel(org.modelmapper.config.Configuration.AccessLevel.PRIVATE);
-
-        mapper.typeMap(Community.class, CommunityDto.class)
-                .addMappings(m -> m.map(src -> src.getCreatedBy().getId(), CommunityDto::setCreatedBy));
 
         return mapper;
     }

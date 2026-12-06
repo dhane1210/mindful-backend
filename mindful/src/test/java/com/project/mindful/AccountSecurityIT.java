@@ -1,9 +1,9 @@
 package com.project.mindful;
 
-import com.project.mindful.config.AdminUserLoader;
-import com.project.mindful.enums.Role;
-import com.project.mindful.repositories.DoctorProfileRepository;
-import com.project.mindful.services.impl.JwtServiceImpl;
+import com.project.mindful.accounts.internal.config.AdminUserLoader;
+import com.project.mindful.accounts.internal.enums.Role;
+import com.project.mindful.accounts.internal.repositories.DoctorProfileRepository;
+import com.project.mindful.accounts.internal.services.impl.JwtServiceImpl;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,10 +11,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 import jakarta.servlet.ServletException;
 import java.security.SecureRandom;
 import java.util.HexFormat;
-import com.project.mindful.enums.UserStatus;
-import com.project.mindful.models.User;
-import com.project.mindful.repositories.UserRepository;
-import com.project.mindful.services.JwtService;
+import com.project.mindful.accounts.internal.enums.UserStatus;
+import com.project.mindful.accounts.internal.models.User;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
+import com.project.mindful.accounts.internal.services.JwtService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;

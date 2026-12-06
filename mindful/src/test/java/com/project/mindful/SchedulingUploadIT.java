@@ -1,11 +1,27 @@
 package com.project.mindful;
 
+import com.project.mindful.community.internal.discussion.PostRepository;
+
+import com.project.mindful.community.internal.discussion.Post;
+
+import com.project.mindful.community.internal.membership.CommunityRepository;
+
+import com.project.mindful.community.internal.membership.Community;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.project.mindful.enums.Role;
-import com.project.mindful.enums.UserStatus;
-import com.project.mindful.models.*;
-import com.project.mindful.repositories.*;
-import com.project.mindful.services.JwtService;
+import com.project.mindful.accounts.internal.enums.Role;
+import com.project.mindful.accounts.internal.enums.UserStatus;
+import com.project.mindful.scheduling.internal.models.Appointment;
+import com.project.mindful.scheduling.internal.models.AvailabilitySlot;
+import com.project.mindful.scheduling.internal.models.DoctorHospital;
+import com.project.mindful.scheduling.internal.models.Hospital;
+import com.project.mindful.accounts.internal.models.User;
+import com.project.mindful.scheduling.internal.repositories.AppointmentRepository;
+import com.project.mindful.scheduling.internal.repositories.AvailabilitySlotRepository;
+import com.project.mindful.scheduling.internal.repositories.DoctorHospitalRepository;
+import com.project.mindful.scheduling.internal.repositories.HospitalRepository;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
+import com.project.mindful.accounts.internal.services.JwtService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -83,9 +99,9 @@ class SchedulingUploadIT {
         User first = user(Role.USER);
         User second = user(Role.USER);
         Hospital hospital = hospitals.save(Hospital.builder().name(UUID.randomUUID().toString()).address("Synthetic").build());
-        affiliations.save(DoctorHospital.builder().doctor(doctor).hospital(hospital).build());
+        affiliations.save(DoctorHospital.builder().doctorId(doctor.getId()).hospital(hospital).build());
         LocalDateTime start = LocalDateTime.now().plusDays(2).withNano(0);
-        AvailabilitySlot slot = slots.save(AvailabilitySlot.builder().doctor(doctor).hospital(hospital)
+        AvailabilitySlot slot = slots.save(AvailabilitySlot.builder().doctorId(doctor.getId()).hospital(hospital)
                 .startTime(start).endTime(start.plusHours(1)).build());
         String body = json.writeValueAsString(Map.of("doctorId", doctor.getId(), "hospitalId", hospital.getId(),
                 "availabilitySlotId", slot.getId(), "patientId", otherDoctor.getId()));
@@ -121,7 +137,7 @@ class SchedulingUploadIT {
             pool.shutdownNow();
         }
         Appointment booked = appointments.findByDoctorId(doctor.getId()).get(0);
-        assertTrue(List.of(first.getId(), second.getId()).contains(booked.getUser().getId()));
+        assertTrue(List.of(first.getId(), second.getId()).contains(booked.getUserId()));
         assertEquals(1, appointments.findByDoctorId(doctor.getId()).size());
         changeStatus(booked, otherDoctor, "CANCELLED").andExpect(status().isForbidden());
         changeStatus(booked, doctor, "CONFIRMED").andExpect(status().isOk());
@@ -165,11 +181,11 @@ class SchedulingUploadIT {
         }
         for (String terminal : List.of("COMPLETED", "NO_SHOW")) {
             LocalDateTime past = LocalDateTime.now().minusDays(1);
-            AvailabilitySlot elapsed = slots.save(AvailabilitySlot.builder().doctor(doctor).hospital(hospital)
+            AvailabilitySlot elapsed = slots.save(AvailabilitySlot.builder().doctorId(doctor.getId()).hospital(hospital)
                     .startTime(past).endTime(past.plusHours(1)).isAvailable(false).build());
-            Appointment confirmed = appointments.save(Appointment.builder().doctor(doctor).user(first).hospital(hospital)
+            Appointment confirmed = appointments.save(Appointment.builder().doctorId(doctor.getId()).userId(first.getId()).hospital(hospital)
                     .availabilitySlot(elapsed).scheduledAt(past)
-                    .status(com.project.mindful.enums.AppointmentStatus.CONFIRMED).build());
+                    .status(com.project.mindful.scheduling.internal.enums.AppointmentStatus.CONFIRMED).build());
             changeStatus(confirmed, doctor, terminal).andExpect(status().isOk());
         }
     }
@@ -179,9 +195,9 @@ class SchedulingUploadIT {
         User doctor = user(Role.DOCTOR);
         User patient = user(Role.USER);
         Hospital hospital = hospitals.save(Hospital.builder().name(UUID.randomUUID().toString()).address("Synthetic").build());
-        affiliations.save(DoctorHospital.builder().doctor(doctor).hospital(hospital).build());
+        affiliations.save(DoctorHospital.builder().doctorId(doctor.getId()).hospital(hospital).build());
         LocalDateTime start = LocalDateTime.now().plusDays(2).withNano(0);
-        AvailabilitySlot slot = slots.save(AvailabilitySlot.builder().doctor(doctor).hospital(hospital)
+        AvailabilitySlot slot = slots.save(AvailabilitySlot.builder().doctorId(doctor.getId()).hospital(hospital)
                 .startTime(start).endTime(start.plusHours(1)).build());
         String body = json.writeValueAsString(Map.of("doctorId", doctor.getId(), "hospitalId", hospital.getId(),
                 "availabilitySlotId", slot.getId()));
@@ -249,10 +265,10 @@ class SchedulingUploadIT {
         User owner = user(Role.USER);
         User outsider = user(Role.USER);
         Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
-                .createdBy(owner).build());
+                .createdById(owner.getId()).build());
         String name = UUID.randomUUID() + ".png";
         String url = "/uploads/community/" + name;
-        Post imagePost = posts.save(Post.builder().community(community).author(owner)
+        Post imagePost = posts.save(Post.builder().community(community).authorId(owner.getId())
                 .title("Synthetic image").body("Synthetic").imageUrl(url).build());
         Path image = storage.resolve("community").resolve(name);
         Path original = storage.resolve("community").resolve(name + ".original");
@@ -296,7 +312,7 @@ class SchedulingUploadIT {
         User creator = user(Role.USER);
         User outsider = user(Role.USER);
         Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
-                .createdBy(creator).build());
+                .createdById(creator.getId()).build());
         byte[] png = png(3);
         Files.write(storage.resolve("approved.png"), png);
         try {
@@ -351,7 +367,7 @@ class SchedulingUploadIT {
                     creator)).andExpect(status().isOk());
             mvc.perform(auth(get(url), outsider)).andExpect(status().isForbidden());
 
-            Post shared = posts.save(Post.builder().community(community).author(creator).title("Shared")
+            Post shared = posts.save(Post.builder().community(community).authorId(creator.getId()).title("Shared")
                     .body("Synthetic historical reference").imageUrl(url).build());
             mvc.perform(auth(multipart(org.springframework.http.HttpMethod.PUT, "/api/posts/{id}", shared.getId())
                     .file(dto).file(image), creator)).andExpect(status().isOk());

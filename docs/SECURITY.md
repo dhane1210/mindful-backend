@@ -105,3 +105,7 @@ The original baseline at `0f993d6` passed 30 tests. The complete Task 2.5 suite 
 The suite verified principal and community checks for comments and reactions, ownership before deletion, public meeting redaction, bounded chunked Flask responses, real HTTP multipart rejection, and private image access and replacement. It induced both an InnoDB deadlock and a lock timeout and verified a generic retry response with unchanged reservation state. Concurrent booking, cancellation followed by rebooking, and cancellation racing with booking are covered.
 
 The original and final normalized schema-only dumps matched across all 18 tables after excluding auto-increment counters. Resolved Maven dependency trees and the dependency manifest matched the original baseline.
+
+## Quiz submission ownership
+
+Task 5.4 binds `POST /api/quiz/submit` to the authenticated account. The request still carries `userId`, which must match the caller. Unauthenticated requests return 401. A missing or mismatched ID returns 403 without storing a result. The integration test checks both denial paths and confirms that a successful submission stores a result for the caller.

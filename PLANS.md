@@ -15,10 +15,17 @@ The approved plan is implemented one task at a time. Get explicit approval befor
 | 3.1 | Database verification and Flyway baseline | 2.5 | Verified on Java 17 and disposable MySQL 8.0.44 with 56 passing tests, identical 18-table business DDL, a restart with no schema changes, checksum rejection, and manual adoption. See [Flyway verification](docs/DEVELOPMENT.md#task-31-verification-results). |
 | 3.2 | Synthetic demo data | 3.1 | Demo seeding is opt-in and repeatable on disposable MySQL. Maven and IntelliJ can use the demo database. See [Development](docs/DEVELOPMENT.md#synthetic-demo-environment). |
 | 3.3 | Backend Dockerfile and Compose integration | 3.2 | Verified the opt-in non-root Java 17 container, MySQL readiness, persistent data and uploads, graceful shutdown, and host-run demo isolation. All 57 tests passed, including the live image status regression. See [Task 3.3 verification](docs/DEVELOPMENT.md#task-33-verification-results). |
-| 4 | Testcontainers and CI | 1 and 3.2 | A clean runner completes Maven verification. PRs targeting develop and main receive checks. Failed tests produce reports. |
-| 5 | Six-module migration | 2 and green 4 | Modulith verification runs from the first extraction. Contract checks pass apart from documented fixes. Schema diff is zero apart from separately approved migrations. |
-| 6 | Local metrics and tracing | 5 | Prometheus scrapes the backend, Grafana shows service metrics, and an NLP request produces inbound and outbound spans. |
-| 7 | Optional Redis pilot | 5 and a measured need | One cache demonstrates improvement, write freshness, and MySQL fallback. |
+| 4 | Testcontainers | 1 and 3.2 | Complete. Maven verification passes all 57 regression tests on Java 17 with disposable MySQL. |
+| 5.1 | Spring Modulith setup and Accounts | 2 and 4 | Accounts is closed and verified. The 57 existing regressions pass. |
+| 5.2 | Scheduling | 5.1 | Scheduling owns appointments, hospitals, affiliations, and availability queries. |
+| 5.3 | Community | 5.2 | Community owns memberships, content, uploads, chat, and meetings. |
+| 5.4 | Assessments | 5.3 | Assessments owns quiz processing and persistence. |
+| 5.5 | Analysis | 5.4 | Analysis owns the Flask integration and NLP results. |
+| 5.6 | Doctor Portal and final architecture verification | 5.5 | All business code belongs to the six verified closed modules. Regressions pass and the schema diff is zero. |
+| 6 | Optional Redis pilot | 5.6 and a measured need | One cache demonstrates improvement, write freshness, and MySQL fallback. |
+| 7 | Local metrics and tracing | 6 evaluated | Prometheus scrapes the backend, Grafana shows service metrics, and an NLP request produces inbound and outbound spans. |
+| 8 | GitHub Actions | 7 | JDK 17 Maven verification runs on PRs and pushes targeting develop and main. Failed tests produce reports. |
+| 9 | Final documentation | 8 | Setup, testing, demo, and architecture guides match the reviewer walkthrough. |
 | Release gate | Public release review | Green required tasks and resolved critical findings | Review framework support and dependency vulnerabilities. Approve upgrades separately. Release through main. |
 
 See [Development](docs/DEVELOPMENT.md), [Testing](docs/TESTING.md), and [Security](docs/SECURITY.md).

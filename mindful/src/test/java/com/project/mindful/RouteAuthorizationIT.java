@@ -1,11 +1,45 @@
 package com.project.mindful;
 
-import com.project.mindful.enums.BadgeTier;
-import com.project.mindful.enums.Role;
-import com.project.mindful.enums.UserStatus;
-import com.project.mindful.models.*;
-import com.project.mindful.repositories.*;
-import com.project.mindful.services.JwtService;
+import com.project.mindful.community.internal.meetings.MeetingAttendeeRepository;
+
+import com.project.mindful.community.internal.meetings.MeetingRepository;
+
+import com.project.mindful.community.internal.meetings.MeetingAttendee;
+
+import com.project.mindful.community.internal.meetings.Meeting;
+
+import com.project.mindful.community.internal.discussion.ReactionRepository;
+
+import com.project.mindful.community.internal.discussion.CommentRepository;
+
+import com.project.mindful.community.internal.discussion.BlogRepository;
+
+import com.project.mindful.community.internal.discussion.PostRepository;
+
+import com.project.mindful.community.internal.discussion.Blog;
+
+import com.project.mindful.community.internal.discussion.Post;
+
+import com.project.mindful.community.internal.membership.CommunityMemberRepository;
+
+import com.project.mindful.community.internal.membership.CommunityRepository;
+
+import com.project.mindful.community.internal.membership.Community;
+
+import com.project.mindful.assessments.internal.repositories.QuizResultRepository;
+import com.project.mindful.accounts.internal.enums.BadgeTier;
+import com.project.mindful.accounts.internal.enums.Role;
+import com.project.mindful.accounts.internal.enums.UserStatus;
+import com.project.mindful.scheduling.internal.models.AvailabilitySlot;
+import com.project.mindful.scheduling.internal.models.Hospital;
+import com.project.mindful.accounts.internal.models.User;
+import com.project.mindful.accounts.internal.models.DoctorProfile;
+import com.project.mindful.scheduling.internal.repositories.AvailabilitySlotRepository;
+import com.project.mindful.scheduling.internal.repositories.HospitalRepository;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
+import com.project.mindful.accounts.internal.repositories.DoctorProfileRepository;
+import com.project.mindful.accounts.internal.repositories.DoctorBadgeHistoryRepository;
+import com.project.mindful.accounts.internal.services.JwtService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -34,6 +68,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 class RouteAuthorizationIT {
     @Autowired private MockMvc mvc;
+    @Autowired private QuizResultRepository quizResults;
     @Autowired private TransactionTemplate transactions;
     @Autowired private UserRepository users;
     @Autowired private PostRepository posts;
@@ -51,6 +86,39 @@ class RouteAuthorizationIT {
     @Autowired private MeetingAttendeeRepository attendees;
     @Autowired private JwtService jwt;
     @Autowired private PasswordEncoder encoder;
+
+    @Test
+    void quizSubmissionRequiresAuthenticationAndStoresOnlyTheCallersResult() throws Exception {
+        User caller = user(Role.USER, UserStatus.ACTIVE);
+        User other = user(Role.USER, UserStatus.ACTIVE);
+        String endpoint = "/api/quiz/submit";
+        String payload = """
+                {"userId":%d,"score":6,"result":"ignored","submittedAt":"2000-01-01T00:00:00Z"}
+                """;
+
+        mvc.perform(post(endpoint).contentType(MediaType.APPLICATION_JSON).content(payload.formatted(caller.getId())))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(endpoint).header("Authorization", bearer(caller)).contentType(MediaType.APPLICATION_JSON)
+                        .content(payload.formatted(other.getId())))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(endpoint).header("Authorization", bearer(caller)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"score\":6}"))
+                .andExpect(status().isForbidden());
+        assertEquals(0, quizResults.count());
+
+        Instant beforeSubmission = Instant.now();
+        mvc.perform(post(endpoint).header("Authorization", bearer(caller)).contentType(MediaType.APPLICATION_JSON)
+                        .content(payload.formatted(caller.getId())))
+                .andExpect(status().isOk()).andExpect(content().string("Quiz submitted"));
+
+        var stored = quizResults.findAll();
+        assertEquals(1, stored.size());
+        var result = stored.get(0);
+        assertEquals(caller.getId(), result.getUserId());
+        assertEquals(6, result.getScore());
+        assertFalse(result.getSubmittedAt().isBefore(beforeSubmission.minusMillis(1)));
+        assertEquals(caller.getMentalState(), users.findById(caller.getId()).orElseThrow().getMentalState());
+    }
 
     @Test
     void deniedHospitalBadgeAndRankWritesLeaveStoredStateIntact() throws Exception {
@@ -97,6 +165,22 @@ class RouteAuthorizationIT {
         User active = doctor(UserStatus.ACTIVE);
         Hospital hospital = hospital();
         slot(active, hospital);
+        slot(active, hospital, LocalDateTime.now().plusDays(2), true);
+        User pastOnly = doctor(UserStatus.ACTIVE);
+        slot(pastOnly, hospital, LocalDateTime.now().minusDays(1), true);
+        User unavailable = doctor(UserStatus.ACTIVE);
+        slot(unavailable, hospital, LocalDateTime.now().plusDays(1), false);
+        var available = mvc.perform(get("/api/doctors/available")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == %d)].id", active.getId()).value(org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[?(@.id == %d)]", pastOnly.getId()).isEmpty())
+                .andExpect(jsonPath("$[?(@.id == %d)]", unavailable.getId()).isEmpty())
+                .andReturn().getResponse().getContentAsString();
+        var profile = mvc.perform(get("/api/doctors/profile/{id}", active.getId())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var listedProfile = java.util.stream.StreamSupport.stream(json.readTree(available).spliterator(), false)
+                .filter(item -> item.path("id").asLong() == active.getId())
+                .findFirst().orElseThrow();
+        assertEquals(json.readTree(profile), listedProfile);
         for (UserStatus state : new UserStatus[]{UserStatus.PENDING, UserStatus.REJECTED, UserStatus.SUSPENDED}) {
             User inactive = doctor(state);
             slot(inactive, hospital);
@@ -123,10 +207,10 @@ class RouteAuthorizationIT {
         User outsider = user(Role.USER, UserStatus.ACTIVE);
         User member = user(Role.USER, UserStatus.ACTIVE);
         Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
-                .createdBy(owner).build());
+                .createdById(owner.getId()).build());
         mvc.perform(post("/api/communities/{id}/join/{userId}", community.getId(), member.getId())
                         .header("Authorization", bearer(outsider))).andExpect(status().isForbidden());
-        assertFalse(members.existsByCommunityIdAndUserId(community.getId(), member.getId()));
+        assertFalse(members.existsById_CommunityIdAndId_UserId(community.getId(), member.getId()));
         mvc.perform(post("/api/communities/{id}/join", community.getId())
                         .header("Authorization", bearer(member))).andExpect(status().isOk());
         mvc.perform(get("/api/communities/{id}/members", community.getId())
@@ -160,11 +244,11 @@ class RouteAuthorizationIT {
         User participant = user(Role.USER, UserStatus.ACTIVE);
         User outsider = user(Role.USER, UserStatus.ACTIVE);
         Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
-                .createdBy(host).build());
-        Meeting meeting = meetings.save(Meeting.builder().community(community).host(host).title("Meeting")
+                .createdById(host.getId()).build());
+        Meeting meeting = meetings.save(Meeting.builder().community(community).hostId(host.getId()).title("Meeting")
                 .description("Synthetic meeting").startTime(Instant.now()).endTime(Instant.now().plusSeconds(300))
                 .meetingId(UUID.randomUUID().toString()).build());
-        MeetingAttendee attendance = attendees.save(MeetingAttendee.builder().meeting(meeting).user(participant).build());
+        MeetingAttendee attendance = attendees.save(MeetingAttendee.builder().meeting(meeting).userId(participant.getId()).build());
         String path = "/api/meetings/{id}/attendees";
         mvc.perform(get(path, meeting.getId())).andExpect(status().isUnauthorized());
         mvc.perform(get(path, meeting.getId()).header("Authorization", bearer(outsider)))
@@ -187,10 +271,10 @@ class RouteAuthorizationIT {
         User author = user(Role.USER, UserStatus.ACTIVE);
         User outsider = user(Role.USER, UserStatus.ACTIVE);
         Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
-                .createdBy(owner).build());
+                .createdById(owner.getId()).build());
         mvc.perform(post("/api/communities/{id}/join", community.getId())
                 .header("Authorization", bearer(author))).andExpect(status().isOk());
-        Post target = posts.save(Post.builder().community(community).author(owner).title("Synthetic")
+        Post target = posts.save(Post.builder().community(community).authorId(owner.getId()).title("Synthetic")
                 .body("Synthetic").anonymous(true).build());
         mvc.perform(get("/api/posts/{id}", target.getId())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.authorId").doesNotExist());
@@ -247,12 +331,12 @@ class RouteAuthorizationIT {
         User host = user(Role.USER, UserStatus.ACTIVE);
         User outsider = user(Role.USER, UserStatus.ACTIVE);
         Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
-                .createdBy(host).build());
-        Meeting meeting = meetings.save(Meeting.builder().community(community).host(host)
+                .createdById(host.getId()).build());
+        Meeting meeting = meetings.save(Meeting.builder().community(community).hostId(host.getId())
                 .title("https://example.test/private-link").description("synthetic meeting credential")
                 .startTime(Instant.now()).endTime(Instant.now().plusSeconds(300))
                 .meetingId(UUID.randomUUID().toString()).build());
-        attendees.save(MeetingAttendee.builder().meeting(meeting).user(host).build());
+        attendees.save(MeetingAttendee.builder().meeting(meeting).userId(host.getId()).build());
         mvc.perform(get("/api/meetings/community/{id}", community.getId())).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(meeting.getId()))
                 .andExpect(jsonPath("$[0].meetingId").doesNotExist())
@@ -269,7 +353,7 @@ class RouteAuthorizationIT {
         mvc.perform(get("/api/meetings/community/{id}", community.getId()).header("Authorization", bearer(host)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].meetingId").value(meeting.getMeetingId()));
 
-        Blog blog = blogs.save(Blog.builder().author(host).title("Synthetic").content("Synthetic").build());
+        Blog blog = blogs.save(Blog.builder().authorId(host.getId()).title("Synthetic").content("Synthetic").build());
         mvc.perform(delete("/api/blogs/{id}", blog.getId()).header("Authorization", bearer(outsider)))
                 .andExpect(status().isForbidden());
         assertTrue(blogs.existsById(blog.getId()));
@@ -298,9 +382,12 @@ class RouteAuthorizationIT {
     }
 
     private void slot(User doctor, Hospital hospital) {
-        LocalDateTime start = LocalDateTime.now().plusDays(1);
-        slots.save(AvailabilitySlot.builder().doctor(doctor).hospital(hospital).startTime(start)
-                .endTime(start.plusHours(1)).build());
+        slot(doctor, hospital, LocalDateTime.now().plusDays(1), true);
+    }
+
+    private void slot(User doctor, Hospital hospital, LocalDateTime start, boolean available) {
+        slots.save(AvailabilitySlot.builder().doctorId(doctor.getId()).hospital(hospital).startTime(start)
+                .endTime(start.plusHours(1)).isAvailable(available).build());
     }
 
     private String bearer(User user) {
