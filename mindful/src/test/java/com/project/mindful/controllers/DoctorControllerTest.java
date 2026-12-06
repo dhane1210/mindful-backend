@@ -1,22 +1,22 @@
 package com.project.mindful.controllers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.project.mindful.dtos.DoctorProfileDto;
+import com.project.mindful.accounts.internal.dtos.DoctorProfileDto;
 import com.project.mindful.dtos.NlpResultDto;
-import com.project.mindful.dtos.UserDto;
-import com.project.mindful.enums.BadgeTier;
+import com.project.mindful.accounts.internal.dtos.UserDto;
+import com.project.mindful.accounts.internal.enums.BadgeTier;
 import com.project.mindful.models.Community;
 import com.project.mindful.models.CommunityMember;
 import com.project.mindful.models.NlpResult;
-import com.project.mindful.models.User;
+import com.project.mindful.accounts.internal.models.User;
 import com.project.mindful.repositories.CommunityRepository;
 import com.project.mindful.repositories.NlpResultRepository;
-import com.project.mindful.repositories.UserRepository;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
 import com.project.mindful.services.CommunityService;
-import com.project.mindful.services.DoctorService;
+import com.project.mindful.accounts.internal.services.DoctorService;
 import com.project.mindful.services.NlpService;
-import com.project.mindful.services.JwtService;
-import com.project.mindful.services.impl.UserDetailsServiceImpl;
+import com.project.mindful.accounts.internal.services.JwtService;
+import com.project.mindful.accounts.internal.services.impl.UserDetailsServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.modelmapper.ModelMapper;
@@ -41,7 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(DoctorController.class)
-@Import(com.project.mindful.config.SecurityConfig.class)
+@Import(com.project.mindful.accounts.internal.config.SecurityConfig.class)
 public class DoctorControllerTest {
 
     @Autowired
@@ -93,7 +93,7 @@ public class DoctorControllerTest {
         userDto.setId(1L);
         userDto.setUsername("doctor");
         userDto.setEmail("doctor@gmail.com");
-        userDto.setRole(com.project.mindful.enums.Role.DOCTOR);
+        userDto.setRole(com.project.mindful.accounts.internal.enums.Role.DOCTOR);
 
         doctorProfileDto = new DoctorProfileDto();
         doctorProfileDto.setId(1L);
@@ -107,7 +107,7 @@ public class DoctorControllerTest {
         user.setId(2L);
         user.setEmail("patient@gmail.com");
         user.setUsername("patient");
-        user.setRole(com.project.mindful.enums.Role.USER);
+        user.setRole(com.project.mindful.accounts.internal.enums.Role.USER);
 
         userDetails = org.springframework.security.core.userdetails.User.builder()
                 .username("doctor@gmail.com")
@@ -131,7 +131,7 @@ public class DoctorControllerTest {
         userDto.setId(2L);
         userDto.setUsername("patient");
         userDto.setEmail("patient@gmail.com");
-        userDto.setRole(com.project.mindful.enums.Role.USER);
+        userDto.setRole(com.project.mindful.accounts.internal.enums.Role.USER);
 
         nlpResult = new NlpResult();
         nlpResult.setId(1L);

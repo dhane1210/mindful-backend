@@ -4,7 +4,7 @@ import com.project.mindful.dtos.AnalyzeRequest;
 import com.project.mindful.dtos.NlpResultDto;
 import com.project.mindful.models.Community;
 import com.project.mindful.models.NlpResult;
-import com.project.mindful.models.User;
+import com.project.mindful.accounts.internal.models.User;
 import com.project.mindful.repositories.BlogRepository;
 import com.project.mindful.repositories.NlpResultRepository;
 import com.project.mindful.repositories.PostRepository;

@@ -1,11 +1,11 @@
 package com.project.mindful.services.impl;
 
 import com.project.mindful.dtos.PostDto;
-import com.project.mindful.enums.Role;
+import com.project.mindful.accounts.internal.enums.Role;
 import com.project.mindful.models.Post;
 import com.project.mindful.repositories.CommunityRepository;
 import com.project.mindful.repositories.PostRepository;
-import com.project.mindful.repositories.UserRepository;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
 import com.project.mindful.services.PostService;
 import com.project.mindful.services.StorageService;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +39,7 @@ public class PostServiceImpl implements PostService {
                 .orElseThrow(() -> new RuntimeException("Community not found")));
 
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        com.project.mindful.models.User author = userRepository.findByEmail(email)
+        com.project.mindful.accounts.internal.models.User author = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
         post.setAuthor(author);
         post.setImageUrl(null);

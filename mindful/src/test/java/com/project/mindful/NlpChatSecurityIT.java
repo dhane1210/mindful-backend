@@ -1,11 +1,13 @@
 package com.project.mindful;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.project.mindful.enums.Role;
-import com.project.mindful.enums.UserStatus;
+import com.project.mindful.accounts.internal.enums.Role;
+import com.project.mindful.accounts.internal.enums.UserStatus;
 import com.project.mindful.models.*;
+import com.project.mindful.accounts.internal.models.User;
 import com.project.mindful.repositories.*;
-import com.project.mindful.services.JwtService;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
+import com.project.mindful.accounts.internal.services.JwtService;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;

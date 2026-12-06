@@ -17,4 +17,6 @@ Scheduling, community, and assessments depend on accounts. Analysis depends on a
 
 Establish green Java 17, schema, and HTTP baselines first. Extract accounts, then scheduling, community and assessments, then analysis and doctor portal. Introduce compatible Spring Modulith verification at the first extraction. Limit any temporary legacy allowances to named dependencies, then remove them before final closed-module verification.
 
+Task 5.1 verifies the closed Accounts module in the fast Maven suite. The test records existing references from legacy packages to Accounts internals by class pair so the list can shrink as each consumer moves. The mixed doctor endpoints and availability query remain transitional. The final verification must cover all six closed modules and all business code.
+
 Replace cross-owner JPA references with scalar IDs in small steps. Keep physical foreign keys, existing transaction boundaries, synchronous calls, and HTTP behavior apart from documented fixes. See [Database](DATABASE.md) and [Testing](TESTING.md).

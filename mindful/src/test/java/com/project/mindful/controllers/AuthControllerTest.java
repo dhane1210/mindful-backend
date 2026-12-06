@@ -1,15 +1,16 @@
 package com.project.mindful.controllers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.project.mindful.dtos.LoginResponseDto;
-import com.project.mindful.dtos.UserDto;
-import com.project.mindful.dtos.UserLoginRequest;
-import com.project.mindful.dtos.UserRegisterRequest;
-import com.project.mindful.enums.Role;
-import com.project.mindful.repositories.UserRepository;
-import com.project.mindful.services.JwtService;
-import com.project.mindful.services.UserService;
-import com.project.mindful.services.impl.UserDetailsServiceImpl;
+import com.project.mindful.accounts.internal.dtos.LoginResponseDto;
+import com.project.mindful.accounts.internal.controllers.AuthController;
+import com.project.mindful.accounts.internal.dtos.UserDto;
+import com.project.mindful.accounts.internal.dtos.UserLoginRequest;
+import com.project.mindful.accounts.internal.dtos.UserRegisterRequest;
+import com.project.mindful.accounts.internal.enums.Role;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
+import com.project.mindful.accounts.internal.services.JwtService;
+import com.project.mindful.accounts.internal.services.UserService;
+import com.project.mindful.accounts.internal.services.impl.UserDetailsServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

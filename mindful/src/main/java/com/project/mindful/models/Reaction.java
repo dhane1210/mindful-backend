@@ -1,6 +1,8 @@
 // Reaction.java - New model for reactions
 package com.project.mindful.models;
 
+import com.project.mindful.accounts.internal.models.User;
+
 import com.project.mindful.enums.ReactionType;
 import jakarta.persistence.*;
 import lombok.*;

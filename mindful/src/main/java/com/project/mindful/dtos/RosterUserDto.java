@@ -1,7 +1,7 @@
 package com.project.mindful.dtos;
 
-import com.project.mindful.enums.Role;
-import com.project.mindful.models.User;
+import com.project.mindful.accounts.internal.enums.Role;
+import com.project.mindful.accounts.internal.models.User;
 
 import java.time.Instant;
 

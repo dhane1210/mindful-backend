@@ -1,7 +1,7 @@
 package com.project.mindful.controllers;
 
 import com.project.mindful.repositories.PostRepository;
-import com.project.mindful.repositories.UserRepository;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
 import com.project.mindful.services.CommunityAccess;
 import com.project.mindful.services.StorageService;
 import org.springframework.beans.factory.annotation.Value;

@@ -9,7 +9,7 @@ import com.project.mindful.models.Post;
 import com.project.mindful.models.Reaction;
 import com.project.mindful.repositories.CommentRepository;
 import com.project.mindful.repositories.ReactionRepository;
-import com.project.mindful.repositories.UserRepository;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
 import com.project.mindful.services.ReactionService;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;

@@ -1,15 +1,15 @@
 package com.project.mindful.controllers;
 
-import com.project.mindful.dtos.DoctorProfileDto;
+import com.project.mindful.accounts.internal.dtos.DoctorProfileDto;
 import com.project.mindful.models.Community;
 import com.project.mindful.models.CommunityMember;
-import com.project.mindful.models.User;
+import com.project.mindful.accounts.internal.models.User;
 import com.project.mindful.repositories.CommunityRepository;
-import com.project.mindful.repositories.UserRepository;
-import com.project.mindful.services.DoctorService;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
+import com.project.mindful.accounts.internal.services.DoctorService;
 import lombok.RequiredArgsConstructor;
 import com.project.mindful.dtos.RosterUserDto;
-import com.project.mindful.enums.Role;
+import com.project.mindful.accounts.internal.enums.Role;
 import org.springframework.web.server.ResponseStatusException;
 import java.security.Principal;
 import org.springframework.http.HttpStatus;

@@ -1,5 +1,7 @@
 package com.project.mindful.models;
 
+import com.project.mindful.accounts.internal.models.User;
+
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import lombok.*;

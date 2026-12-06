@@ -3,16 +3,16 @@ package com.project.mindful.services.impl;
 import com.project.mindful.dtos.CommunityDto;
 import com.project.mindful.dtos.RosterUserDto;
 import com.project.mindful.enums.CommunityRole;
-import com.project.mindful.enums.Role;
+import com.project.mindful.accounts.internal.enums.Role;
 import com.project.mindful.models.Community;
 import com.project.mindful.models.CommunityMember;
 import com.project.mindful.models.CommunityMemberKey;
-import com.project.mindful.models.User;
+import com.project.mindful.accounts.internal.models.User;
 import com.project.mindful.repositories.CommunityMemberRepository;
 import com.project.mindful.repositories.CommunityRepository;
-import com.project.mindful.repositories.UserRepository;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
 import com.project.mindful.services.CommunityService;
-import com.project.mindful.services.DoctorService;
+import com.project.mindful.accounts.DoctorRanking;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -31,7 +31,7 @@ public class CommunityServiceImpl implements CommunityService {
     private final CommunityMemberRepository memberRepository;
     private final UserRepository userRepository;
     private final ModelMapper modelMapper;
-    private final DoctorService doctorService;
+    private final DoctorRanking doctorRanking;
 
     @Override
     public CommunityDto createCommunity(CommunityDto dto) {
@@ -49,7 +49,7 @@ public class CommunityServiceImpl implements CommunityService {
 
         // ✅ Update doctor ranking using existing service
         if (creator.getRole() == Role.DOCTOR) {
-            doctorService.updateCommunityCreation(creator);
+            doctorRanking.creditCommunityCreation(creator.getId());
         }
 
 

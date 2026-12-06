@@ -1,11 +1,13 @@
 package com.project.mindful;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.project.mindful.enums.Role;
-import com.project.mindful.enums.UserStatus;
+import com.project.mindful.accounts.internal.enums.Role;
+import com.project.mindful.accounts.internal.enums.UserStatus;
 import com.project.mindful.models.*;
+import com.project.mindful.accounts.internal.models.User;
 import com.project.mindful.repositories.*;
-import com.project.mindful.services.JwtService;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
+import com.project.mindful.accounts.internal.services.JwtService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.context.DynamicPropertyRegistry;

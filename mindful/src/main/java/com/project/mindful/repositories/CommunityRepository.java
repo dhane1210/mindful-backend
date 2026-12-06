@@ -1,7 +1,7 @@
 package com.project.mindful.repositories;
 
 import com.project.mindful.models.Community;
-import com.project.mindful.models.User;
+import com.project.mindful.accounts.internal.models.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

@@ -1,6 +1,8 @@
 // AvailabilitySlot.java
 package com.project.mindful.models;
 
+import com.project.mindful.accounts.internal.models.User;
+
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

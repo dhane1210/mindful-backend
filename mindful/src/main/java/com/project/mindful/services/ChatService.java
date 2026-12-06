@@ -1,7 +1,7 @@
 package com.project.mindful.services;
 
 import com.project.mindful.dtos.ChatMessageDto;
-import com.project.mindful.models.User;
+import com.project.mindful.accounts.internal.models.User;
 import java.util.List;
 
 public interface ChatService {

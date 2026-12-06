@@ -1,11 +1,11 @@
 package com.project.mindful.services.impl;
 
 import com.project.mindful.dtos.QuizResultDto;
-import com.project.mindful.enums.MentalState;
+import com.project.mindful.accounts.internal.enums.MentalState;
 import com.project.mindful.models.QuizResult;
-import com.project.mindful.models.User;
+import com.project.mindful.accounts.internal.models.User;
 import com.project.mindful.repositories.QuizResultRepository;
-import com.project.mindful.repositories.UserRepository;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
 import com.project.mindful.services.QuizService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

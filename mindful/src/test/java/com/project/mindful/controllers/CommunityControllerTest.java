@@ -2,13 +2,13 @@ package com.project.mindful.controllers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.project.mindful.dtos.CommunityDto;
-import com.project.mindful.dtos.UserDto;
+import com.project.mindful.accounts.internal.dtos.UserDto;
 import com.project.mindful.models.Community;
-import com.project.mindful.models.User;
-import com.project.mindful.repositories.UserRepository;
+import com.project.mindful.accounts.internal.models.User;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
 import com.project.mindful.services.CommunityService;
-import com.project.mindful.services.JwtService;
-import com.project.mindful.services.impl.UserDetailsServiceImpl;
+import com.project.mindful.accounts.internal.services.JwtService;
+import com.project.mindful.accounts.internal.services.impl.UserDetailsServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(CommunityController.class)
-@Import(com.project.mindful.config.SecurityConfig.class)
+@Import(com.project.mindful.accounts.internal.config.SecurityConfig.class)
 public class CommunityControllerTest {
 
     @Autowired
@@ -77,7 +77,7 @@ public class CommunityControllerTest {
         user.setId(1L);
         user.setEmail("testuser@gmail.com");
         user.setUsername("testuser");
-        user.setRole(com.project.mindful.enums.Role.USER);
+        user.setRole(com.project.mindful.accounts.internal.enums.Role.USER);
 
         // Initialize mock UserDetails for JwtFilter
         userDetails = org.springframework.security.core.userdetails.User.builder()
@@ -97,7 +97,7 @@ public class CommunityControllerTest {
         userDto.setId(1L);
         userDto.setUsername("testuser");
         userDto.setEmail("testuser@gmail.com");
-        userDto.setRole(com.project.mindful.enums.Role.USER);
+        userDto.setRole(com.project.mindful.accounts.internal.enums.Role.USER);
     }
 
     @Test
@@ -222,7 +222,7 @@ public class CommunityControllerTest {
         nonCreator.setId(2L);
         nonCreator.setEmail("otheruser@gmail.com");
         nonCreator.setUsername("otheruser");
-        nonCreator.setRole(com.project.mindful.enums.Role.USER);
+        nonCreator.setRole(com.project.mindful.accounts.internal.enums.Role.USER);
 
         when(userRepository.findByEmail("otheruser@gmail.com")).thenReturn(Optional.of(nonCreator));
         when(userDetailsService.loadUserByUsername("otheruser@gmail.com")).thenReturn(
@@ -279,7 +279,7 @@ public class CommunityControllerTest {
         nonCreator.setId(2L);
         nonCreator.setEmail("otheruser@gmail.com");
         nonCreator.setUsername("otheruser");
-        nonCreator.setRole(com.project.mindful.enums.Role.USER);
+        nonCreator.setRole(com.project.mindful.accounts.internal.enums.Role.USER);
 
         when(userRepository.findByEmail("otheruser@gmail.com")).thenReturn(Optional.of(nonCreator));
         when(userDetailsService.loadUserByUsername("otheruser@gmail.com")).thenReturn(

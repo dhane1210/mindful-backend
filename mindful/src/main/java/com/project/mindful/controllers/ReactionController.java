@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.security.Principal;
-import com.project.mindful.services.RequestAccount;
+import com.project.mindful.accounts.RequestAccount;
 
 @RestController
 @RequestMapping("/api/reactions")

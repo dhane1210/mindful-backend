@@ -1,8 +1,8 @@
 package com.project.mindful.controllers;
 
 import com.project.mindful.dtos.ChatMessageDto;
-import com.project.mindful.models.User;
-import com.project.mindful.repositories.UserRepository;
+import com.project.mindful.accounts.internal.models.User;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
 import com.project.mindful.services.ChatService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;

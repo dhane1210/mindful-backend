@@ -5,7 +5,7 @@ import com.project.mindful.dtos.CommentDto;
 import com.project.mindful.models.Comment;
 import com.project.mindful.models.Post;
 import com.project.mindful.repositories.CommentRepository;
-import com.project.mindful.repositories.UserRepository;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
 import com.project.mindful.services.CommentService;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;

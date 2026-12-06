@@ -1,8 +1,8 @@
 package com.project.mindful.controllers;
 
 import com.project.mindful.dtos.*;
-import com.project.mindful.models.User;
-import com.project.mindful.repositories.UserRepository;
+import com.project.mindful.accounts.internal.models.User;
+import com.project.mindful.accounts.internal.repositories.UserRepository;
 import com.project.mindful.services.AppointmentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -149,8 +149,8 @@ public class AppointmentController {
 
     private User doctor(String email) {
         return userRepo.findByEmail(email)
-                .filter(user -> user.getRole() == com.project.mindful.enums.Role.DOCTOR
-                        && user.getStatus() == com.project.mindful.enums.UserStatus.ACTIVE)
+                .filter(user -> user.getRole() == com.project.mindful.accounts.internal.enums.Role.DOCTOR
+                        && user.getStatus() == com.project.mindful.accounts.internal.enums.UserStatus.ACTIVE)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN));
     }
 }

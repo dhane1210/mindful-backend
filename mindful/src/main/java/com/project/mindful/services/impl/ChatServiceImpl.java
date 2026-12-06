@@ -2,7 +2,7 @@ package com.project.mindful.services.impl;
 
 import com.project.mindful.dtos.ChatMessageDto;
 import com.project.mindful.models.ChatMessage;
-import com.project.mindful.models.User;
+import com.project.mindful.accounts.internal.models.User;
 import com.project.mindful.repositories.ChatMessageRepository;
 import com.project.mindful.services.ChatService;
 import com.project.mindful.services.CommunityAccess;

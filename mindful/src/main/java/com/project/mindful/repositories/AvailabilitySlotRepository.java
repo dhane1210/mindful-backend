@@ -2,7 +2,7 @@
 package com.project.mindful.repositories;
 
 import com.project.mindful.models.AvailabilitySlot;
-import com.project.mindful.models.User;
+import com.project.mindful.accounts.internal.models.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;

@@ -2,7 +2,7 @@ package com.project.mindful.services;
 
 import com.project.mindful.dtos.AnalyzeRequest;
 import com.project.mindful.dtos.NlpResultDto;
-import com.project.mindful.models.User;
+import com.project.mindful.accounts.internal.models.User;
 
 import java.util.List;
 

@@ -1,7 +1,7 @@
 package com.project.mindful.services;
 
 import com.project.mindful.dtos.QuizResultDto;
-import com.project.mindful.enums.MentalState;
+import com.project.mindful.accounts.internal.enums.MentalState;
 
 import java.util.List;
 

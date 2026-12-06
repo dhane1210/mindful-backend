@@ -1,5 +1,7 @@
 package com.project.mindful.models;
 
+import com.project.mindful.accounts.internal.models.User;
+
 import com.project.mindful.enums.AppointmentStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
