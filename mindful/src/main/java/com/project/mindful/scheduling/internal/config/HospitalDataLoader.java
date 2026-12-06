@@ -1,5 +1,6 @@
 package com.project.mindful.scheduling.internal.config;
 
+import com.project.mindful.scheduling.internal.services.HospitalDirectoryCache;
 import com.project.mindful.scheduling.internal.models.Hospital;
 import com.project.mindful.scheduling.internal.repositories.HospitalRepository;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +16,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class HospitalDataLoader implements CommandLineRunner {
 
+    private final HospitalDirectoryCache directoryCache;
     private final HospitalRepository hospitalRepository;
 
     @Override
@@ -42,6 +44,7 @@ public class HospitalDataLoader implements CommandLineRunner {
             );
 
             hospitalRepository.saveAll(defaultHospitals);
+            directoryCache.invalidateAfterCommit();
             System.out.println("✅ Default hospitals created");
         }
     }

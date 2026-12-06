@@ -1,6 +1,7 @@
 // HospitalServiceImpl.java
 package com.project.mindful.scheduling.internal.services.impl;
 
+import com.project.mindful.scheduling.internal.services.HospitalDirectoryCache;
 import com.project.mindful.scheduling.internal.dtos.HospitalDto;
 import com.project.mindful.scheduling.internal.models.Hospital;
 import com.project.mindful.scheduling.internal.repositories.HospitalRepository;
@@ -16,14 +17,15 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class HospitalServiceImpl implements HospitalService {
 
+    private final HospitalDirectoryCache directoryCache;
     private final HospitalRepository hospitalRepository;
     private final ModelMapper modelMapper;
 
     @Override
     public List<HospitalDto> getAllHospitals() {
-        return hospitalRepository.findAll().stream()
+        return directoryCache.read(() -> hospitalRepository.findAll().stream()
                 .map(hospital -> modelMapper.map(hospital, HospitalDto.class))
-                .collect(Collectors.toList());
+                .collect(Collectors.toList()));
     }
 
     @Override
@@ -37,6 +39,7 @@ public class HospitalServiceImpl implements HospitalService {
     public HospitalDto createHospital(HospitalDto hospitalDto) {
         Hospital hospital = modelMapper.map(hospitalDto, Hospital.class);
         Hospital savedHospital = hospitalRepository.save(hospital);
+        directoryCache.invalidateAfterCommit();
         return modelMapper.map(savedHospital, HospitalDto.class);
     }
 
@@ -47,6 +50,7 @@ public class HospitalServiceImpl implements HospitalService {
 
         modelMapper.map(hospitalDto, existingHospital);
         Hospital updatedHospital = hospitalRepository.save(existingHospital);
+        directoryCache.invalidateAfterCommit();
         return modelMapper.map(updatedHospital, HospitalDto.class);
     }
 
@@ -56,5 +60,6 @@ public class HospitalServiceImpl implements HospitalService {
             throw new RuntimeException("Hospital not found");
         }
         hospitalRepository.deleteById(id);
+        directoryCache.invalidateAfterCommit();
     }
 }

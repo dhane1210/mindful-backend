@@ -16,6 +16,17 @@ services:
       timeout: 5s
       retries: 24
 
+  redis:
+    profiles: [redis]
+    image: redis:7.4-alpine
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "PING"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+
   backend:
     profiles: [backend]
     build:
@@ -28,6 +39,10 @@ services:
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
       SPRING_FLYWAY_CONNECT_RETRIES: "5"
+      MINDFUL_HOSPITAL_CACHE_ENABLED: ${MINDFUL_HOSPITAL_CACHE_ENABLED:-false}
+      MINDFUL_HOSPITAL_CACHE_TTL: ${MINDFUL_HOSPITAL_CACHE_TTL:-60s}
+      SPRING_DATA_REDIS_HOST: ${SPRING_DATA_REDIS_HOST:-redis}
+      SPRING_DATA_REDIS_PORT: "6379"
       JWT_SECRET: ${JWT_SECRET:-}
       NLP_SERVICE_URL: ${NLP_SERVICE_URL:-http://localhost:5001/predict}
       NLP_SERVICE_ALLOWED_PREDICTIONS: ${NLP_SERVICE_ALLOWED_PREDICTIONS:-}

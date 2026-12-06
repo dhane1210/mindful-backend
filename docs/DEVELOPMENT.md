@@ -49,6 +49,46 @@ Restarting the stack and recreating both containers preserved the account, post,
 
 The host JVM seeded the isolated demo database and served a demo login across restart. The container rejected a non-loopback JDBC URL even with the correct demo catalog and account, before Flyway ran.
 
+## Optional Redis hospital directory cache
+
+The backend defaults to MySQL-only operation. Enable the Scheduling cache to store the public `GET /api/hospitals` list as JSON in Redis. The list expires after 60 seconds by default. Hospital detail requests continue to query MySQL.
+
+From the repository root, start MySQL and Redis and check Redis readiness:
+
+```bash
+docker compose --profile redis up -d --wait
+docker compose --profile redis exec redis redis-cli PING
+```
+
+For Maven or IntelliJ, keep the standard datasource settings and set `MINDFUL_HOSPITAL_CACHE_ENABLED=true`. Spring uses `localhost:6379` by default. If you changed the published `REDIS_PORT` in the root `.env`, set `SPRING_DATA_REDIS_PORT` to the same value in the JVM environment. For the optional Compose backend, set `MINDFUL_HOSPITAL_CACHE_ENABLED=true` in the root `.env` and run `docker compose --profile redis --profile backend up -d --build --wait`. The Compose backend connects to `redis:6379` on the Compose network.
+
+Use `MINDFUL_HOSPITAL_CACHE_TTL` to set a positive duration such as `30s` or `2m`. The JVM settings `SPRING_DATA_REDIS_CONNECT_TIMEOUT` and `SPRING_DATA_REDIS_TIMEOUT` each default to `250ms`. After a successful hospital write commits, Scheduling evicts the list. During an outage, MySQL serves requests and remains the source of truth. If eviction fails during the outage, an older entry can be served on recovery until its remaining TTL expires.
+
+To reproduce fallback while the app is running:
+
+```bash
+docker compose --profile redis stop redis
+curl -fsS http://127.0.0.1:8080/api/hospitals
+docker compose --profile redis up -d --wait redis
+```
+
+From `mindful/`, run `bash ./mvnw -B -Dit.test=HospitalDirectoryCacheIT verify` on Java 17 to exercise the cache with disposable MySQL and Redis containers.
+
+### Task 6 measurements
+
+A Java 17 backend served 40 sequential loopback requests per scenario against the same disposable MySQL 8.0.44 database with three seeded hospitals. Timings use the median from request start through receipt of the response body over a reused HTTP connection. Counts use Hibernate SQL output for each request, excluding startup and health traffic. The baseline printed each SQL statement twice through separate log outputs, so each pair was counted once. The Redis miss run cleared the directory key before each timed request.
+
+| Scenario | MySQL SELECTs per request | Median response time |
+| --- | ---: | ---: |
+| List before caching | 1 | 4.594 ms |
+| Detail before caching | 1 | 3.348 ms |
+| List with Redis miss | 1 | 8.451 ms |
+| List with warm Redis hit | 0 | 3.676 ms |
+| Detail with Redis enabled | 1 | 7.813 ms |
+| List with Redis stopped | 1 | 256.688 ms |
+
+The warm list hit removed the MySQL query. The stopped-container result includes the Redis command timeout before fallback. These timings come from one local run with separate JVMs and show the cost of each path on that setup. The schema-only MySQL dumps before and after the Redis-enabled run matched, and Flyway retained the successful V1 entry with checksum `1586210760`.
+
 ## Git
 
 Use `develop` for integration and `main` for stable releases. Branch from develop for short tasks and target develop for their PRs. Target main for release PRs. Use focused imperative commits and require green CI on both targets when configured. See [AGENTS.md](../AGENTS.md) for approval and Git operation rules.
