@@ -1,6 +1,6 @@
 package com.project.mindful.accounts.internal.dtos;
 
-import com.project.mindful.accounts.internal.enums.MentalState;
+import com.project.mindful.accounts.MentalState;
 import com.project.mindful.accounts.internal.enums.Role;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

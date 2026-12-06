@@ -9,6 +9,7 @@ import org.springframework.modulith.core.ApplicationModules;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -25,19 +26,22 @@ class ModuleArchitectureTest {
         assertThat(modules.getModuleByName("accounts")).isPresent();
         assertThat(modules.getModuleByName("scheduling")).isPresent();
         assertThat(modules.getModuleByName("community")).isPresent();
-        assertThat(modules.stream().count()).isEqualTo(3);
+        assertThat(modules.getModuleByName("assessments")).isPresent();
+        assertThat(modules.stream().count()).isEqualTo(4);
         modules.verify();
 
         var applicationClasses = new ClassFileImporter()
                 .withImportOption(new ImportOption.DoNotIncludeTests())
                 .importPackages("com.project.mindful");
-        assertThat(applicationClasses.stream()
-                .filter(type -> !type.getPackageName().equals("com.project.mindful.community")
-                        && !type.getPackageName().startsWith("com.project.mindful.community."))
-                .flatMap(type -> type.getDirectDependenciesFromSelf().stream())
-                .filter(dependency -> dependency.getTargetClass().getName()
-                        .startsWith("com.project.mindful.community.internal.")))
-                .isEmpty();
+        for (String module : List.of("community", "assessments")) {
+            String basePackage = "com.project.mindful." + module;
+            assertThat(applicationClasses.stream()
+                    .filter(type -> !type.getPackageName().equals(basePackage)
+                            && !type.getPackageName().startsWith(basePackage + "."))
+                    .flatMap(type -> type.getDirectDependenciesFromSelf().stream())
+                    .filter(dependency -> dependency.getTargetClass().getName().startsWith(basePackage + ".internal.")))
+                    .isEmpty();
+        }
 
         Set<String> references = applicationClasses.stream()
                 .filter(type -> !type.getPackageName().equals(ACCOUNTS)

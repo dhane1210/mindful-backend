@@ -26,6 +26,7 @@ import com.project.mindful.community.internal.membership.CommunityRepository;
 
 import com.project.mindful.community.internal.membership.Community;
 
+import com.project.mindful.assessments.internal.repositories.QuizResultRepository;
 import com.project.mindful.accounts.internal.enums.BadgeTier;
 import com.project.mindful.accounts.internal.enums.Role;
 import com.project.mindful.accounts.internal.enums.UserStatus;
@@ -69,6 +70,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 class RouteAuthorizationIT {
     @Autowired private MockMvc mvc;
+    @Autowired private QuizResultRepository quizResults;
     @Autowired private TransactionTemplate transactions;
     @Autowired private UserRepository users;
     @Autowired private PostRepository posts;
@@ -86,6 +88,39 @@ class RouteAuthorizationIT {
     @Autowired private MeetingAttendeeRepository attendees;
     @Autowired private JwtService jwt;
     @Autowired private PasswordEncoder encoder;
+
+    @Test
+    void quizSubmissionRequiresAuthenticationAndStoresOnlyTheCallersResult() throws Exception {
+        User caller = user(Role.USER, UserStatus.ACTIVE);
+        User other = user(Role.USER, UserStatus.ACTIVE);
+        String endpoint = "/api/quiz/submit";
+        String payload = """
+                {"userId":%d,"score":6,"result":"ignored","submittedAt":"2000-01-01T00:00:00Z"}
+                """;
+
+        mvc.perform(post(endpoint).contentType(MediaType.APPLICATION_JSON).content(payload.formatted(caller.getId())))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(endpoint).header("Authorization", bearer(caller)).contentType(MediaType.APPLICATION_JSON)
+                        .content(payload.formatted(other.getId())))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(endpoint).header("Authorization", bearer(caller)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"score\":6}"))
+                .andExpect(status().isForbidden());
+        assertEquals(0, quizResults.count());
+
+        Instant beforeSubmission = Instant.now();
+        mvc.perform(post(endpoint).header("Authorization", bearer(caller)).contentType(MediaType.APPLICATION_JSON)
+                        .content(payload.formatted(caller.getId())))
+                .andExpect(status().isOk()).andExpect(content().string("Quiz submitted"));
+
+        var stored = quizResults.findAll();
+        assertEquals(1, stored.size());
+        var result = stored.get(0);
+        assertEquals(caller.getId(), result.getUserId());
+        assertEquals(6, result.getScore());
+        assertFalse(result.getSubmittedAt().isBefore(beforeSubmission.minusMillis(1)));
+        assertEquals(caller.getMentalState(), users.findById(caller.getId()).orElseThrow().getMentalState());
+    }
 
     @Test
     void deniedHospitalBadgeAndRankWritesLeaveStoredStateIntact() throws Exception {

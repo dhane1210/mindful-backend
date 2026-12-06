@@ -1,6 +1,6 @@
 package com.project.mindful.accounts.internal.models;
 
-import com.project.mindful.accounts.internal.enums.MentalState;
+import com.project.mindful.accounts.MentalState;
 import com.project.mindful.accounts.internal.enums.Role;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;

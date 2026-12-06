@@ -1,4 +1,3 @@
-config.DemoFixtures -> models.User
 controllers.DoctorController -> dtos.DoctorProfileDto
 controllers.DoctorController -> enums.Role
 controllers.DoctorController -> models.User
@@ -9,10 +8,6 @@ controllers.NlpController -> repositories.UserRepository
 dtos.RosterUserDto -> enums.Role
 dtos.RosterUserDto -> models.User
 models.NlpResult -> models.User
-models.QuizResult -> models.User
 services.NlpService -> models.User
-services.QuizService -> enums.MentalState
 services.impl.NlpResultProvenance -> models.User
 services.impl.NlpServiceImpl -> models.User
-services.impl.QuizServiceImpl -> enums.MentalState
-services.impl.QuizServiceImpl -> repositories.UserRepository

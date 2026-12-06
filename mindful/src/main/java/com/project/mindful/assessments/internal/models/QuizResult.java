@@ -1,6 +1,4 @@
-package com.project.mindful.models;
-
-import com.project.mindful.accounts.internal.models.User;
+package com.project.mindful.assessments.internal.models;
 
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -18,8 +16,8 @@ public class QuizResult {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    private User user;
+    @Column(name = "user_id")
+    private Long userId;
 
     private int score;
 

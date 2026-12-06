@@ -1,4 +1,4 @@
-package com.project.mindful.accounts.internal.enums;
+package com.project.mindful.accounts;
 
 public enum MentalState {
     OK,

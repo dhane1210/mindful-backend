@@ -4,7 +4,7 @@ import com.project.mindful.accounts.internal.dtos.LoginResponseDto;
 import com.project.mindful.accounts.internal.dtos.UserDto;
 import com.project.mindful.accounts.internal.dtos.UserLoginRequest;
 import com.project.mindful.accounts.internal.dtos.UserRegisterRequest;
-import com.project.mindful.accounts.internal.enums.MentalState;
+import com.project.mindful.accounts.MentalState;
 import com.project.mindful.accounts.internal.enums.Role;
 import com.project.mindful.accounts.internal.enums.UserStatus;
 

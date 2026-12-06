@@ -1,12 +1,11 @@
-package com.project.mindful.services.impl;
+package com.project.mindful.assessments.internal.services.impl;
 
-import com.project.mindful.dtos.QuizResultDto;
-import com.project.mindful.accounts.internal.enums.MentalState;
-import com.project.mindful.models.QuizResult;
-import com.project.mindful.accounts.internal.models.User;
-import com.project.mindful.repositories.QuizResultRepository;
-import com.project.mindful.accounts.internal.repositories.UserRepository;
-import com.project.mindful.services.QuizService;
+import com.project.mindful.assessments.internal.dtos.QuizResultDto;
+import com.project.mindful.accounts.MentalState;
+import com.project.mindful.assessments.internal.models.QuizResult;
+import com.project.mindful.assessments.internal.repositories.QuizResultRepository;
+import com.project.mindful.accounts.AccountLookup;
+import com.project.mindful.assessments.internal.services.QuizService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -18,15 +17,15 @@ import java.util.List;
 public class QuizServiceImpl implements QuizService {
 
     private final QuizResultRepository quizResultRepository;
-    private final UserRepository userRepository;
+    private final AccountLookup accounts;
 
     @Override
     public void saveQuizResult(QuizResultDto dto) {
-        User user = userRepository.findById(dto.getUserId())
+        var account = accounts.findById(dto.getUserId())
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         QuizResult result = new QuizResult();
-        result.setUser(user);
+        result.setUserId(account.id());
         result.setScore(dto.getScore());
         result.setSubmittedAt(Instant.now());
 

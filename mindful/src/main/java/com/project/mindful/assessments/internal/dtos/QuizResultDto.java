@@ -1,4 +1,4 @@
-package com.project.mindful.dtos;
+package com.project.mindful.assessments.internal.dtos;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
