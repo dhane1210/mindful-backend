@@ -23,6 +23,7 @@ The approved plan is implemented one task at a time. Get explicit approval befor
 | 5.5 | Analysis | 5.4 | Analysis owns the Flask integration and NLP results. |
 | 5.6 | Doctor Portal and final architecture verification | 5.5 | All business code belongs to the six verified closed modules. Regressions pass and the schema diff is zero. |
 | 6 | Optional Redis pilot | 5.6 and a measured need | One cache demonstrates improvement, write freshness, and MySQL fallback. |
+| 7.4 | Spring Boot and MentalBERT integration | Restored Java and NLP services | Verified real inference from host and container Java, signed MySQL results, owner-only reads, and recovery after stopping NLP. See [Task 7.4 verification](docs/DEVELOPMENT.md#task-74-verification). |
 | 7 | Local metrics and tracing | 6 evaluated | Prometheus scrapes the backend, Grafana shows service metrics, and an NLP request produces inbound and outbound spans. |
 | 8 | GitHub Actions | 7 | JDK 17 Maven verification runs on PRs and pushes targeting develop and main. Failed tests produce reports. |
 | 9 | Final documentation | 8 | Setup, testing, demo, and architecture guides match the reviewer walkthrough. |

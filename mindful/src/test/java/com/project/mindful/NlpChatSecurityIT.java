@@ -38,6 +38,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -52,6 +53,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
@@ -69,7 +74,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("integration-test")
 @Import(MySqlTestConfiguration.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @ExtendWith(OutputCaptureExtension.class)
 class NlpChatSecurityIT {
@@ -82,6 +87,7 @@ class NlpChatSecurityIT {
     private static final ExecutorService FLASK_REQUESTS = Executors.newCachedThreadPool();
     private static final HttpServer FLASK = startStub();
 
+    @LocalServerPort private int port;
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
     @Autowired private UserRepository users;
@@ -113,6 +119,16 @@ class NlpChatSecurityIT {
     static void closeStub() {
         FLASK.stop(0);
         FLASK_REQUESTS.shutdownNow();
+    }
+
+    @Test
+    void liveHttpPreservesMissingResultStatus() throws Exception {
+        User caller = user(Role.USER);
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/nlp/" + Long.MAX_VALUE))
+                .header("Authorization", "Bearer " + jwt.generateToken(caller))
+                .build();
+        var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding());
+        assertEquals(404, response.statusCode());
     }
 
     @Test
