@@ -5,7 +5,10 @@ import com.project.mindful.community.internal.membership.Community;
 import com.project.mindful.community.internal.membership.CommunityRepository;
 import com.project.mindful.accounts.AccountLookup;
 import lombok.RequiredArgsConstructor;
+import com.project.mindful.community.CommunityQueries;
 import org.modelmapper.ModelMapper;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -18,6 +21,7 @@ public class BlogServiceImpl implements BlogService {
     private final AccountLookup accounts;
     private final CommunityRepository communityRepository;
     private final ModelMapper modelMapper;
+    private final CommunityQueries communityAccess;
 
     @Override
     public BlogDto createBlog(BlogDto dto) {
@@ -31,6 +35,9 @@ public class BlogServiceImpl implements BlogService {
         if (dto.getCommunityId() != null) {
             Community community = communityRepository.findById(dto.getCommunityId())
                     .orElseThrow(() -> new RuntimeException("Community not found"));
+            if (!communityAccess.permits(community.getId(), author.id())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            }
             blog.setCommunity(community);
         }
 

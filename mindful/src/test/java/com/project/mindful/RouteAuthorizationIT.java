@@ -327,6 +327,33 @@ class RouteAuthorizationIT {
     }
 
     @Test
+    void communityBlogPublishingRequiresMembershipOrCreatorAccess() throws Exception {
+        User creator = user(Role.USER, UserStatus.ACTIVE);
+        User member = user(Role.USER, UserStatus.ACTIVE);
+        User outsider = user(Role.USER, UserStatus.ACTIVE);
+        Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
+                .createdById(creator.getId()).build());
+        mvc.perform(post("/api/communities/{id}/join", community.getId())
+                        .header("Authorization", bearer(member))).andExpect(status().isOk());
+        long count = blogs.count();
+        String payload = json.writeValueAsString(java.util.Map.of(
+                "communityId", community.getId(), "authorId", creator.getId(),
+                "title", "Synthetic article", "content", "Synthetic content"));
+
+        mvc.perform(post("/api/blogs").header("Authorization", bearer(outsider))
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isForbidden());
+        assertEquals(count, blogs.count());
+        assertFalse(members.existsById_CommunityIdAndId_UserId(community.getId(), creator.getId()));
+        for (User allowed : java.util.List.of(creator, member)) {
+            mvc.perform(post("/api/blogs").header("Authorization", bearer(allowed))
+                            .contentType(MediaType.APPLICATION_JSON).content(payload))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.authorId").value(allowed.getId()));
+        }
+        assertEquals(count + 2, blogs.count());
+    }
+
+    @Test
     void publicMeetingDiscoveryOmitsTransportAndParticipantInformationAndBlogDeletionIsOwnerOnly() throws Exception {
         User host = user(Role.USER, UserStatus.ACTIVE);
         User outsider = user(Role.USER, UserStatus.ACTIVE);
