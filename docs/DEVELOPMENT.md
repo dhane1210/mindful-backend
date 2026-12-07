@@ -19,6 +19,7 @@ Add `JWT_SECRET` to the private root `.env` when running the backend container. 
 Run these commands from the repository root:
 
 ```bash
+docker network inspect mindful-network >/dev/null 2>&1 || docker network create mindful-network
 docker compose --profile backend build --pull backend
 docker compose --profile backend up -d --wait
 docker compose --profile backend ps
@@ -31,7 +32,7 @@ Use `BACKEND_PORT` to change the loopback port if IntelliJ or another service al
 
 Normal shutdown and container recreation preserve the `mysql-data` and `upload-data` volumes. The latter is mounted at `/app/uploads` and writable by UID and GID 10001. Repository images and host JVM uploads stay outside the image and container volume. If startup reports a storage error, check the volume owner and search permissions on each directory. Restore the correct ownership on an existing volume before restarting. Keep the secure directory and symlink checks enabled. If MySQL remains unhealthy after a password change, verify the original credentials against the existing volume. The MySQL image only provisions credentials when initializing an empty data directory.
 
-Flask runs separately. Set `NLP_SERVICE_URL` to a URL reachable from the container and `NLP_SERVICE_ALLOWED_PREDICTIONS` to the model labels. Compose maps `host.docker.internal` to Docker's host gateway. On Linux, start the stack and resolve the address with `docker compose --profile backend exec backend getent hosts host.docker.internal`. For Flask on the same host, bind it to that Docker-facing host address and set `NLP_SERVICE_URL=http://host.docker.internal:5001/predict`. Restrict ingress to the intended Docker subnet using the host firewall and keep Flask off public interfaces. Recreate the backend after changing its environment. A host Flask listener bound only to `127.0.0.1` remains suitable for IntelliJ. The backend can start with Flask offline.
+The backend profile needs the external Docker network `mindful-network` even when NLP is offline. Create it before starting the backend container. See [MentalBERT integration](#mentalbert-integration) for setup and verification.
 
 Use the separate [synthetic demo workflow](#synthetic-demo-environment) to seed fixtures through the host JVM. The backend profile uses the ordinary database and does not enable demo seeding.
 
@@ -48,6 +49,119 @@ The original live image checks returned HTTP 401 for outsiders and symlinked fil
 Restarting the stack and recreating both containers preserved the account, post, uploaded image bytes, physical schema, and Flyway history. The backend started with Flask offline. A synthetic Flask stub bound to the Linux Docker host gateway answered an analysis request that was still in flight when Compose sent SIGTERM. The request completed and Spring closed its database pool. Image configuration, layer history, and service logs contained none of the generated verification credentials.
 
 The host JVM seeded the isolated demo database and served a demo login across restart. The container rejected a non-loopback JDBC URL even with the correct demo catalog and account, before Flyway ran.
+
+## MentalBERT integration
+
+Run these commands with Docker Compose, JDK 17, and the pinned model snapshot
+already cached. The two projects share only the external Docker network.
+Create it once. MySQL and Redis use the backend project network.
+
+```bash
+docker network inspect mindful-network >/dev/null 2>&1 || docker network create mindful-network
+export NLP_REPO="$HOME/IdeaProjects/Mindful-ML/mindful-nlp-service"
+export MINDFUL_HF_MODEL_CACHE="${HF_HUB_CACHE:-${HF_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/huggingface}/hub}/models--Dhanesha--mindful-mentalbert"
+export MINDFUL_UID="$(id -u)" MINDFUL_GID="$(id -g)"
+docker compose --project-directory "$NLP_REPO" up -d --build --wait --wait-timeout 90
+curl -fsS http://127.0.0.1:5001/health
+export NLP_SERVICE_ALLOWED_PREDICTIONS=ADHD,Addiction,Anxiety,Bipolar,Depression,EatingDisorder,Loneliness,Normal,OCD,PTSD,Schizophrenia,Stress,Suicidal
+```
+
+For host Java, start MySQL with `docker compose up -d --wait mysql` and
+use the datasource and JWT settings above. Export
+`NLP_SERVICE_URL=http://127.0.0.1:5001/predict` and start Maven or IntelliJ
+with the same environment. For containerized Java, unset `NLP_SERVICE_URL`
+to use `http://nlp:5001/predict`, then run
+`docker compose --profile backend up -d --build --wait` from this repository.
+Stop the host JVM first or set `BACKEND_PORT` to a different loopback port.
+Use a disposable Compose project and database for smoke checks.
+
+The NLP container publishes port 5001 on loopback for the host JVM. To
+stop, restart or rebuild NLP independently, use the following commands.
+Spring Boot can start while NLP is stopped.
+
+```bash
+docker compose --project-directory "$NLP_REPO" stop nlp
+docker compose --project-directory "$NLP_REPO" up -d --wait --wait-timeout 90 nlp
+docker compose --project-directory "$NLP_REPO" restart nlp
+docker compose --project-directory "$NLP_REPO" up -d --build --wait --wait-timeout 90 nlp
+```
+
+Run `docker compose --profile backend restart backend` to restart only
+Java. Run `docker compose --profile backend down` from the backend
+repository and `docker compose --project-directory "$NLP_REPO" down` to
+shut down each project separately. The external network is shared and
+survives either shutdown.
+
+### Authenticated smoke check
+
+Set `PORT` to the Java HTTP port and run from the backend repository with
+`curl` and `jq`. Use a fresh disposable database or choose fresh addresses
+before repeating registration against the same database.
+
+```bash
+PORT=8080
+api="http://127.0.0.1:$PORT/api"
+password="$(openssl rand -hex 16)"
+suffix="$(openssl rand -hex 6)"
+json() { curl -fsS -H 'Content-Type: application/json' "$@"; }
+token() {
+    local email="$1-$suffix@manual.test"
+    json -d "$(jq -nc --arg u "$1-$suffix" --arg e "$email" --arg p "$password" '{username:$u,email:$e,password:$p}')" "$api/auth/register" >/dev/null
+    json -d "$(jq -nc --arg e "$email" --arg p "$password" '{email:$e,password:$p}')" "$api/auth/login" | jq -er .token
+}
+owner="$(token owner)"
+outsider="$(token outsider)"
+blog="$(json -H "Authorization: Bearer $owner" -d '{"title":"Synthetic smoke test","content":"I felt nervous before a presentation, then relaxed after it ended."}' "$api/blogs" | jq -er .id)"
+request="$(jq -nc --argjson id "$blog" '{sourceId:$id,contentType:"BLOG"}')"
+analyze() { json -H "Authorization: Bearer $owner" -d "$request" "$api/nlp/analyze"; }
+result="$(analyze)"
+id="$(jq -er .id <<<"$result")"
+label="$(jq -er '.prediction | strings' <<<"$result")"
+[[ ",$NLP_SERVICE_ALLOWED_PREDICTIONS," == *",$label,"* ]]
+jq -e '.confidenceScore | numbers | . >= 0 and . <= 1' <<<"$result"
+json -H "Authorization: Bearer $owner" "$api/nlp/$id" | jq -e --arg label "$label" '.prediction == $label'
+curl -sS -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $outsider" "$api/nlp/$id"
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER" mindfuldb' \
+    <<<"SELECT id, prediction FROM nlp_results WHERE source_id=$blog AND content_type='BLOG';"
+```
+
+Expect outsider HTTP 404 and a single row with `v1:<label>:<64 hex digits>`.
+Repeat the SQL check immediately after the outage request below and confirm
+the row count is still one. Apply the same project selector to all backend
+Compose commands if you used a disposable project name.
+
+```bash
+docker compose --project-directory "$NLP_REPO" stop nlp
+curl -sS --max-time 15 -w '\n%{http_code}\n' -H 'Content-Type: application/json' \
+    -H "Authorization: Bearer $owner" -d "$request" "$api/nlp/analyze"
+json -H "Authorization: Bearer $owner" "$api/nlp/$id" | jq -e --arg label "$label" '.prediction == $label'
+# Repeat the SQL check here.
+docker compose --project-directory "$NLP_REPO" up -d --wait --wait-timeout 90 nlp
+analyze | jq '{id, prediction, confidenceScore}'
+```
+
+Expect a sanitized HTTP 502 during the outage and a fresh result after
+recovery with the same Spring Boot process and bearer token. Repeat through
+the other Java runtime.
+
+### Task 7.4 verification
+
+Host Java and the Compose backend both classified the synthetic blog as
+`Anxiety` using the pinned offline MentalBERT revision. MySQL stored signed
+results, and only the owners could retrieve them. Live Tomcat initially
+returned HTTP 401 for an outsider read because Spring Security intercepted the
+error redispatch. Analysis now returns the intended status directly, and a
+real HTTP regression covers the 404.
+
+Stopping the NLP project produced empty HTTP 502 responses from both Java
+runtimes and no new result rows. Previous signed results remained readable.
+Starting NLP again restored analysis in both runtimes without restarting them.
+The backend also started with NLP stopped. Docker inspection showed MySQL
+and Redis only on the backend project network, and separate project shutdowns
+preserved `mindful-network`. The disposable database retained the successful
+V1 entry with checksum `1586210760`. Java 17 passed 61 tests, including
+the new live HTTP regression and the six-module architecture check. All five
+Python tests passed.
 
 ## Optional Redis hospital directory cache
 

@@ -6,6 +6,7 @@ import com.project.mindful.accounts.RequestAccount;
 import com.project.mindful.analysis.internal.services.NlpService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -42,6 +43,11 @@ public class NlpController {
     @GetMapping("/{id}")
     public NlpResultDto getResultById(@PathVariable Long id, Principal principal) {
         return nlpService.getResultById(id, callerId(principal));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    ResponseEntity<Void> analysisError(ResponseStatusException exception) {
+        return ResponseEntity.status(exception.getStatusCode()).build();
     }
 
     private long callerId(Principal principal) {
