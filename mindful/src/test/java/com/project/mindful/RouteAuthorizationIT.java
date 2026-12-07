@@ -239,6 +239,35 @@ class RouteAuthorizationIT {
     }
 
     @Test
+    void onlyCommunityCreatorOrMemberCanScheduleMeetings() throws Exception {
+        User creator = user(Role.USER, UserStatus.ACTIVE);
+        User member = user(Role.USER, UserStatus.ACTIVE);
+        User outsider = user(Role.USER, UserStatus.ACTIVE);
+        Community community = communities.save(Community.builder().name(UUID.randomUUID().toString())
+                .createdById(creator.getId()).build());
+        mvc.perform(post("/api/communities/{id}/join", community.getId())
+                .header("Authorization", bearer(member))).andExpect(status().isOk());
+        String payload = """
+                {"communityId":%d,"hostId":%d,"title":"Synthetic meeting","description":"Fixture",
+                 "startTime":"2030-01-01T10:00:00Z","endTime":"2030-01-01T11:00:00Z"}
+                """.formatted(community.getId(), creator.getId());
+        long before = meetings.count();
+
+        mvc.perform(post("/api/meetings").header("Authorization", bearer(outsider))
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isForbidden());
+        assertEquals(before, meetings.count());
+        for (User host : new User[]{creator, member}) {
+            mvc.perform(post("/api/meetings").header("Authorization", bearer(host))
+                    .contentType(MediaType.APPLICATION_JSON).content(payload))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.communityId").value(community.getId()))
+                    .andExpect(jsonPath("$.hostId").value(host.getId()))
+                    .andExpect(jsonPath("$.meetingId").isString());
+        }
+        assertEquals(before + 2, meetings.count());
+    }
+
+    @Test
     void meetingRosterRequiresHostOrCurrentParticipant() throws Exception {
         User host = user(Role.USER, UserStatus.ACTIVE);
         User participant = user(Role.USER, UserStatus.ACTIVE);

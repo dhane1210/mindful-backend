@@ -30,6 +30,10 @@ public class MeetingServiceImpl implements MeetingService {
 
     @Override
     public MeetingDto createMeeting(MeetingDto dto) {
+        if (dto.getCommunityId() == null || dto.getHostId() == null
+                || !communityAccess.permits(dto.getCommunityId(), dto.getHostId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
         Community community = communityRepository.findById(dto.getCommunityId())
                 .orElseThrow(() -> new RuntimeException("Community not found"));
 
