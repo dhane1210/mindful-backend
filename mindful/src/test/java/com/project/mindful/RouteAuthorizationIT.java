@@ -161,6 +161,46 @@ class RouteAuthorizationIT {
     }
 
     @Test
+    void doctorDirectoryAndProfileExposeOnlySuppliedProfessionalDetails() throws Exception {
+        String name = UUID.randomUUID().toString();
+        String email = name + "@example.test";
+        String payload = json.writeValueAsString(java.util.Map.of(
+                "username", name, "email", email, "password", UUID.randomUUID().toString(), "role", "DOCTOR"));
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isOk());
+        User registered = users.findByEmail(email).orElseThrow();
+        var stored = profiles.findById(registered.getId()).orElseThrow();
+        assertNull(stored.getLicenseNo());
+        assertNull(stored.getSpecialty());
+
+        User admin = user(Role.ADMIN, UserStatus.ACTIVE);
+        mvc.perform(post("/api/admin/approve-doctor/{id}", registered.getId()).header("Authorization", bearer(admin)))
+                .andExpect(status().isOk());
+        Hospital clinic = hospital();
+        slot(registered, clinic);
+        mvc.perform(get("/api/doctors/available"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == %d)].user.username", registered.getId())
+                        .value(org.hamcrest.Matchers.contains(name)));
+        mvc.perform(get("/api/doctors/profile/{id}", registered.getId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.licenseNo").doesNotExist())
+                .andExpect(jsonPath("$.specialty").doesNotExist());
+
+        User legacy = doctor(UserStatus.ACTIVE);
+        var oldProfile = profiles.findById(legacy.getId()).orElseThrow();
+        oldProfile.setLicenseNo("TBD");
+        profiles.save(oldProfile);
+        mvc.perform(get("/api/doctors/profile/{id}", legacy.getId())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.licenseNo").doesNotExist()).andExpect(jsonPath("$.specialty").doesNotExist());
+        assertEquals("TBD", profiles.findById(legacy.getId()).orElseThrow().getLicenseNo());
+
+        User qualified = doctor(UserStatus.ACTIVE);
+        mvc.perform(get("/api/doctors/profile/{id}", qualified.getId())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.specialty").value("General"))
+                .andExpect(jsonPath("$.licenseNo").value(profiles.findById(qualified.getId()).orElseThrow().getLicenseNo()));
+    }
+
+    @Test
     void discoveryOnlyIncludesActiveDoctorsAndUsesDisplayUsername() throws Exception {
         User active = doctor(UserStatus.ACTIVE);
         Hospital hospital = hospital();

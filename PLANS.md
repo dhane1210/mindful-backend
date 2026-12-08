@@ -30,3 +30,26 @@ The approved plan is implemented one task at a time. Get explicit approval befor
 | Release gate | Public release review | Green required tasks and resolved critical findings | Review framework support and dependency vulnerabilities. Approve upgrades separately. Release through main. |
 
 See [Development](docs/DEVELOPMENT.md), [Testing](docs/TESTING.md), and [Security](docs/SECURITY.md).
+
+## Task 8.11.3 — Local restoration closure
+
+The complete JDK 17 Maven build passed 30 fast tests, including the six-module architecture check, and 33 Failsafe integration tests with disposable MySQL. All 63 passed with no failures, errors, or skips.
+
+The final Compose walkthrough verified Spring with a private MySQL and Redis network, authenticated patient and doctor workflows, and persisted MentalBERT results. Local portfolio verification is complete. The public-release gate remains separate. See [Security](docs/SECURITY.md#release-blockers-and-deferred-verification).
+
+## Task 8.12 — Administrator workspace
+
+The Accounts module provides an administrator-only directory and pending-doctor decisions with atomic status transitions. Existing community and clinical-data authorization remains in force. The Compose backend accepts one-time administrator provisioning settings at runtime.
+
+JDK 17 verification passed 30 fast and architecture tests and 35 MySQL integration tests. Real HTTP tests confirmed 403 for nonadministrators and 409 for stale decisions. An isolated Docker browser walkthrough verified that administrator sign-in still works after disabling bootstrap and replacing the Spring container.
+
+## Task 8.13 — Static and mock data cleanup
+
+Normal startup leaves the database free of fabricated business records.
+Flyway V2 allows missing doctor license and specialty details and preserves
+existing rows. The unused quiz analyzer was removed. The explicit demo
+profile remains available.
+
+All 30 fast and architecture tests and 36 MySQL integration tests passed.
+Isolated Docker verification confirmed clean startup and the administrator
+hospital, doctor availability, and patient booking workflow.

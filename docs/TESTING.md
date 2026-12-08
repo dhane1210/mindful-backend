@@ -9,7 +9,7 @@ From `mindful/` with JDK 17:
 | Command | Tests | Reports |
 | --- | --- | --- |
 | `bash ./mvnw -B clean test` | Surefire runs 29 regression tests and the module architecture test. | `target/surefire-reports/` |
-| `bash ./mvnw -B clean verify` | Surefire runs the fast tests and Failsafe runs the 29 `*IT` tests. | `target/surefire-reports/` and `target/failsafe-reports/` |
+| `bash ./mvnw -B clean verify` | Surefire runs the fast tests and Failsafe runs the 33 `*IT` tests. | `target/surefire-reports/` and `target/failsafe-reports/` |
 
 Use `bash ./mvnw -Dtest=PostControllerTest test` for one fast class or `bash ./mvnw -Dit.test=MindfulApplicationIT verify` to select one integration class during verification.
 

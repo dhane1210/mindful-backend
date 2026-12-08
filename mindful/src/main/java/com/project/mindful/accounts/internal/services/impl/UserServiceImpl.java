@@ -1,6 +1,7 @@
 package com.project.mindful.accounts.internal.services.impl;
 
 import com.project.mindful.accounts.internal.config.AccountEligibility;
+import com.project.mindful.accounts.internal.dtos.AdminAccountDto;
 import com.project.mindful.accounts.internal.dtos.LoginResponseDto;
 import org.springframework.transaction.annotation.Transactional;
 import com.project.mindful.accounts.internal.dtos.UserDto;
@@ -23,9 +24,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.stream.Collectors;
-
-import static com.project.mindful.accounts.internal.enums.BadgeTier.NOVICE;
 
 @Service
 @RequiredArgsConstructor
@@ -43,13 +41,6 @@ public class UserServiceImpl implements UserService {
         return userRepository.findById(id)
                 .map(user -> modelMapper.map(user, UserDto.class))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-    }
-
-    @Override
-    public List<UserDto> getAllUsers() {
-        return userRepository.findAll().stream()
-                .map(user -> modelMapper.map(user, UserDto.class))
-                .toList();
     }
 
     @Override
@@ -90,15 +81,7 @@ public class UserServiceImpl implements UserService {
 
         // Auto-create doctor profile if DOCTOR
         if (role == Role.DOCTOR) {
-            DoctorProfile profile = DoctorProfile.builder()
-                    .user(user)
-                    .licenseNo("TBD") // default placeholder
-                    .specialty("General")
-                    .xpPoints(0)
-                    .badgeTier(NOVICE)
-                    .build();
-
-            doctorProfileRepository.save(profile);
+            doctorProfileRepository.save(DoctorProfile.builder().user(user).build());
         }
 
         return modelMapper.map(user, UserDto.class);
@@ -128,23 +111,36 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public List<UserDto> findUsersByStatusAndRole(UserStatus status, Role role) {
-        List<User> users = userRepository.findByStatusAndRole(status, role);
-        return users.stream()
-                .map(user -> modelMapper.map(user, UserDto.class))
-                .collect(Collectors.toList());
+    public List<AdminAccountDto> listRegisteredAccounts() {
+        return userRepository.findByRoleInOrderByCreatedAtDescIdDesc(List.of(Role.USER, Role.DOCTOR))
+                .stream().map(UserServiceImpl::adminAccount).toList();
     }
 
     @Override
-    public UserDto updateUserStatus(Long userId, UserStatus newStatus) {
-        User user = userRepository.findById(userId)
-                .filter(candidate -> candidate.getRole() == Role.DOCTOR)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Doctor not found"));
-
-        user.setStatus(newStatus);
-        User updatedUser = userRepository.save(user);
-
-        return modelMapper.map(updatedUser, UserDto.class);
+    public List<AdminAccountDto> listPendingDoctors() {
+        return userRepository.findByStatusAndRole(UserStatus.PENDING, Role.DOCTOR)
+                .stream().map(UserServiceImpl::adminAccount).toList();
     }
 
+    @Override
+    @Transactional
+    public AdminAccountDto decidePendingDoctor(Long userId, UserStatus decision) {
+        if (decision != UserStatus.ACTIVE && decision != UserStatus.REJECTED) {
+            throw new IllegalArgumentException("Unsupported doctor approval decision");
+        }
+        User doctor = userRepository.lockById(userId)
+                .filter(candidate -> candidate.getRole() == Role.DOCTOR)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Doctor not found"));
+        if (doctor.getStatus() != UserStatus.PENDING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Doctor is no longer pending");
+        }
+
+        doctor.setStatus(decision);
+        return adminAccount(doctor);
+    }
+
+    private static AdminAccountDto adminAccount(User user) {
+        return new AdminAccountDto(user.getId(), user.getDisplayUsername(), user.getEmail(),
+                user.getRole(), user.getStatus(), user.getCreatedAt());
+    }
 }

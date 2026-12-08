@@ -155,10 +155,12 @@ public class DoctorServiceImpl implements DoctorService {
     }
 
     private DoctorProfileDto toDto(DoctorProfile profile) {
+        // Older registrations used this pair when no professional details were supplied.
+        boolean legacyPlaceholder = "TBD".equals(profile.getLicenseNo()) && "General".equals(profile.getSpecialty());
         return DoctorProfileDto.builder()
                 .id(profile.getId())
-                .licenseNo(profile.getLicenseNo())
-                .specialty(profile.getSpecialty())
+                .licenseNo(legacyPlaceholder ? null : profile.getLicenseNo())
+                .specialty(legacyPlaceholder ? null : profile.getSpecialty())
                 .xpPoints(profile.getXpPoints())
                 .badgeTier(profile.getBadgeTier())
                 .user(RosterUserDto.from(profile.getUser()))

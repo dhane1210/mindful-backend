@@ -2,7 +2,6 @@ package com.project.mindful.accounts.internal.models;
 
 import com.project.mindful.accounts.internal.enums.BadgeTier;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -25,14 +24,12 @@ public class DoctorProfile {
     @JoinColumn(name = "id")
     private User user;
 
-    @NotBlank
     @Size(max = 40)
-    @Column(nullable = false, length = 40)
+    @Column(length = 40)
     private String licenseNo;
 
-    @NotBlank
     @Size(max = 60)
-    @Column(nullable = false, length = 60)
+    @Column(length = 60)
     private String specialty;
 
     @Builder.Default

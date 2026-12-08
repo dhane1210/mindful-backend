@@ -50,6 +50,37 @@ Restarting the stack and recreating both containers preserved the account, post,
 
 The host JVM seeded the isolated demo database and served a demo login across restart. The container rejected a non-loopback JDBC URL even with the correct demo catalog and account, before Flyway ran.
 
+### One-time administrator provisioning
+
+The Spring Compose service passes `MINDFUL_ADMIN_ENABLED`, `MINDFUL_ADMIN_EMAIL`,
+`MINDFUL_ADMIN_USERNAME`, and `MINDFUL_ADMIN_PASSWORD` at runtime. Provisioning is
+disabled by default. Use a fresh identity and a unique password of at least
+16 trimmed characters and no more than 72 UTF-8 bytes. See
+[Mindful frontend local setup](../../Final_Project_FrontEnd/README.md#rebuild-and-provision-a-local-administrator-once)
+for the exact Task commands. After the first successful start, clear the
+provisioning values and recreate the Spring container with provisioning off.
+Keep the existing database volume so the administrator stays available.
+
+The administrator can review pending doctor registrations and the registered
+patient and doctor directory. Approval and rejection act only on pending
+doctors. A competing or stale decision returns HTTP 409. The administrative
+responses omit clinical information and password hashes.
+
+### Hospital directory and clean startup
+
+Normal startup applies Flyway without seeding hospitals or other business
+records. The administrator can add and edit hospitals in Mindful under
+**Hospitals**. The page uses the existing `GET /api/hospitals`,
+`POST /api/hospitals`, and `PUT /api/hospitals/{id}` endpoints. Spring refreshes
+the Redis-backed directory after writes. The UI leaves deletion unavailable
+because the existing endpoint has no explicit handling for linked scheduling
+records.
+
+Flyway V2 allows doctor licenses and specialties to be absent. The API treats
+the old registration placeholder pair as missing details and keeps the stored
+values intact. Existing hospital rows and all other business records are
+preserved. Use the separate demo profile for synthetic records.
+
 ## MentalBERT integration
 
 Run these commands with Docker Compose, JDK 17, and the pinned model snapshot
@@ -261,9 +292,9 @@ export SPRING_DATASOURCE_URL="jdbc:mysql://127.0.0.1:${DEMO_MYSQL_PORT:-3307}/mi
 
 For IntelliJ, use JDK 17 and the `mindful/` working directory. Set the same Spring variables, `JWT_SECRET`, `MINDFUL_DEMO_USER_PASSWORD` and `MINDFUL_DEMO_DOCTOR_PASSWORD` in a private run configuration. Demo seeding requires both the profile and the explicit flag. Flyway must use the application datasource. Use the standard startup configuration for ordinary development.
 
-Sign in at `POST /api/auth/login` with `rowan@mindful-demo.test` or `mira@mindful-demo.test` using the configured user password, or `doctor@mindful-demo.test` using the configured doctor password. Explore the Evening Reset Circle, its discussion and chat, and its check-in meeting. Rowan has a pending appointment at Silver Fern Clinic, and the doctor has a second open slot. The standard hospital loader still supplies three default hospitals on a fresh database. If you need an administrator, use the separate secure provisioning flow and disable it after its first successful startup.
+Sign in at `POST /api/auth/login` with `rowan@mindful-demo.test` or `mira@mindful-demo.test` using the configured user password, or `doctor@mindful-demo.test` using the configured doctor password. Explore the Evening Reset Circle, its discussion and chat, and its check-in meeting. Rowan has a pending appointment at Silver Fern Clinic, and the doctor has a second open slot. If you need an administrator, use the separate secure provisioning flow and disable it after its first successful startup.
 
-Fixture data is installed once. Normal restarts preserve edits and stored passwords, including when the configured seed password values change. Changes to reserved identity fields can cause startup to report a collision. Start one backend for the first startup on a fresh demo volume so the existing hospital and optional administrator loaders can complete. The fixture lock covers demo seeding and needs two database connections. Runtime NLP requests still require a configured Flask service and valid result provenance.
+Fixture data is installed once. Normal restarts preserve edits and stored passwords, including when the configured seed password values change. Changes to reserved identity fields can cause startup to report a collision. Start one backend for the first startup on a fresh demo volume so the demo fixtures and optional administrator loader can complete. The fixture lock covers demo seeding and needs two database connections. Runtime NLP requests still require a configured Flask service and valid result provenance.
 
 ### Reset the disposable demo database
 

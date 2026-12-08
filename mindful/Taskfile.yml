@@ -1,0 +1,52 @@
+version: '3'
+silent: true
+
+vars:
+  COMPOSE: >-
+    docker compose --project-directory .. -f ../compose.yaml {{if eq (default "" .MINDFUL_FULL_STACK) "1"}}-f ../compose.full-stack.yaml {{end}}--profile backend --profile redis
+
+tasks:
+  default:
+    cmds: [task --list]
+
+  build:
+    desc: Build the Docker image
+    cmds:
+      - '{{.COMPOSE}} build backend'
+
+  up:
+    desc: Start the services and wait for readiness
+    cmds:
+      - docker network inspect mindful-network >/dev/null 2>&1 || docker network create mindful-network >/dev/null
+      - '{{.COMPOSE}} up -d --wait --wait-timeout 180'
+
+  down:
+    desc: Stop the project and keep its data
+    cmds:
+      - '{{.COMPOSE}} down'
+
+  restart:
+    desc: Restart the services and wait for readiness
+    cmds:
+      - '{{.COMPOSE}} stop'
+      - {task: up}
+
+  logs:
+    desc: Show the latest container logs
+    cmds:
+      - '{{.COMPOSE}} logs --tail 100'
+
+  status:
+    desc: List the project containers
+    cmds:
+      - '{{.COMPOSE}} ps -a'
+
+  test:
+    desc: Run the local test suite
+    cmds:
+      - 'bash ./mvnw -B verify'
+
+  config:
+    desc: Validate Compose configuration without displaying it
+    cmds:
+      - '{{.COMPOSE}} config --quiet'

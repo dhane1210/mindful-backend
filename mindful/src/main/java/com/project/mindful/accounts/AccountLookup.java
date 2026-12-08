@@ -27,7 +27,7 @@ public class AccountLookup {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<Account> lockForScheduling(Long id) {
-        return users.lockSchedulingDoctor(id).map(AccountLookup::snapshot);
+        return users.lockById(id).map(AccountLookup::snapshot);
     }
 
     private static Account snapshot(User user) {
