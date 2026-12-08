@@ -1,24 +1,66 @@
 # Testing Strategy
 
-Existing tests use JUnit 5 and MockMvc for auth, blogs, communities, doctors, and posts, plus full-context integration tests. Some MVC slices exclude security configuration. Verify real access behavior through separate filter-chain integration checks.
+Mindful uses automated regression tests, Spring MVC tests, architecture verification, and database-backed integration tests.
 
-## Run the tests
+## Testing Technologies
 
-From `mindful/` with JDK 17:
+- JUnit 5
+- Spring Boot Test
+- MockMvc
+- Spring Modulith
+- Testcontainers
+- Maven Surefire
+- Maven Failsafe
 
-| Command | Tests | Reports |
-| --- | --- | --- |
-| `bash ./mvnw -B clean test` | Surefire runs 29 regression tests and the module architecture test. | `target/surefire-reports/` |
-| `bash ./mvnw -B clean verify` | Surefire runs the fast tests and Failsafe runs the 33 `*IT` tests. | `target/surefire-reports/` and `target/failsafe-reports/` |
+## Running Tests
 
-Use `bash ./mvnw -Dtest=PostControllerTest test` for one fast class or `bash ./mvnw -Dit.test=MindfulApplicationIT verify` to select one integration class during verification.
+Run the following commands from the `mindful/` directory using Java 17.
 
-Full verification requires a running Docker engine accessible to your user. Testcontainers starts a fresh MySQL 8.0.44 container per integration test class and Spring closes it after the class. Spring supplies the container's connection details to Flyway and the application. Flyway applies the existing migrations and Hibernate validates the schema. The suite supplies its own test signing key and NLP stub. If Docker is unavailable, integration tests fail. Fast tests need neither Docker nor MySQL.
+| Command | Description |
+|---|---|
+| `bash ./mvnw -B clean test` | Run fast regression and architecture tests |
+| `bash ./mvnw -B clean verify` | Run the complete verification suite |
+| `bash ./mvnw -Dtest=PostControllerTest test` | Run a selected test class |
+| `bash ./mvnw -Dit.test=MindfulApplicationIT verify` | Run a selected integration test class |
 
-## Planned automated checks
+## Integration Testing
 
-- Cover login and roles, booking and cancellation, community membership and uploads, and NLP responses. Assert response status and shape plus relevant persisted state.
-- Build the schema from a fresh database, run Hibernate validation, and compare normalized physical metadata with the reviewed baseline. Verify preservation of foreign keys during module migration.
-- The fast suite verifies all six closed Spring Modulith modules, their declared dependencies, and ownership of production code.
+Full verification requires a running Docker engine accessible to the current user.
 
-GitHub Actions will run Maven verification on JDK 17 for PRs targeting `develop` and `main` and pushes to those branches. Use Maven caching and retain reports on failure. See [PLANS.md](../PLANS.md).
+Testcontainers provisions disposable MySQL 8.0.44 database containers for integration testing.
+
+The integration environment verifies:
+
+- Flyway database migration execution
+- Hibernate schema validation
+- Database persistence and relational constraints
+- Authentication and authorization
+- Application service behavior
+- Integration with external service contracts
+
+The integration suite supplies its own test configuration and NLP stub. It does not require access to the application's existing database.
+
+## Architecture Testing
+
+```bash
+bash ./mvnw -B -Dtest=ModuleArchitectureTest test
+```
+
+Architecture tests verify the six Spring Modulith business modules, their declared dependencies, module boundaries, production class ownership, and dependency cycles.
+
+## Test Reports
+
+| Test runner | Report directory |
+|---|---|
+| Maven Surefire | `target/surefire-reports/` |
+| Maven Failsafe | `target/failsafe-reports/` |
+
+## Task Automation
+
+The complete verification suite can also be executed using:
+
+```bash
+task test
+```
+
+Run this command from the `mindful/` directory.
