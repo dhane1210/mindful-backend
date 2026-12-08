@@ -1,0 +1,11 @@
+services:
+  mysql:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  backend:
+    ports: !reset []
+
+networks:
+  default:
+    internal: true
